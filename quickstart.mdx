@@ -1,0 +1,41 @@
+---
+title: "Quickstart"
+description: "Configure a voice agent and make your first call from a browser or a SIP phone."
+"og:type": "article"
+"og:site_name": "Kegryn Documentation"
+---
+
+Start with a browser call to test your voice agent without a phone number. If you already have a SIP carrier, you can call the same agent by phone.
+
+## Configure your voice agent
+
+<Steps>
+  <Step title="Set up your organization">
+    Confirm that your plan has available usage credit or prepaid funds and a free concurrent session. Create an [organization token](/authentication) for your backend. Keep it out of browser code.
+  </Step>
+  <Step title="Connect your models">
+    Add [provider credentials](/infrastructure/provider-credentials) for speech recognition, language processing and speech synthesis. Save the credential IDs and choose a supported model for each role.
+  </Step>
+  <Step title="Create the agent">
+    Follow [Configure a voice agent](/guides/configure-agent) and save the agent ID. For a simple test, instruct the agent to repeat the city the caller names. You can leave tools and knowledge collections unconfigured.
+  </Step>
+</Steps>
+
+## Make your first call
+
+<CardGroup cols={2}>
+  <Card title="Call from a browser" icon="microphone" href="/telephony/webrtc">
+    Use the browser SDK, an HTTPS page and an authenticated backend. Create a fresh session for each attempt.
+  </Card>
+  <Card title="Call by phone" icon="phone" href="/guides/connect-sip-carrier">
+    Connect a SIP carrier, then route a phone number to your agent.
+  </Card>
+</CardGroup>
+
+For SIP, follow [Receive your first call](/guides/receive-first-call) after configuring your carrier.
+
+## Verify two-way audio
+
+Say “I’m calling from Ho” and pause. Listen for the agent to repeat “Ho”, then try a different city. Hang up and confirm the call ends. In a browser, check that the microphone indicator turns off.
+
+If the call connects but you hear nothing, check audio playback and microphone permissions, then verify all three provider credentials. See [Browser calling](/telephony/webrtc#troubleshoot-a-connection) for connection checks.

@@ -1,0 +1,322 @@
+---
+title: "Authorization"
+description: "Control which tools a voice agent can use, test policy changes, and investigate denied operations."
+---
+
+An enabled tool is eligible for use, but each invocation requires separate authorization. Kegryn evaluates the current call context, agent permission and applicable policy before granting execution.
+
+## How Kegryn evaluates a request
+
+Kegryn manages grants automatically. Start by [binding the tool](/guides/enable-agent-tools) or attaching a Knowledge collection. A policy cannot make an unavailable tool executable. Kegryn checks access when it issues a single-use grant and again before execution. Each grant belongs to one call, session, agent, operation, and set of arguments.
+
+An authorization policy applies to the agents in `agent_ids`. Each permission targets a tool **name** and operation. The conditions and limits apply to every permission in that policy.
+
+| Effect | Result |
+| --- | --- |
+| `deny` | A matching denial overrides any matching allow. |
+| `allow` | Once any assigned policy contains an allow, the agent needs a matching allow for every tool operation it uses. |
+| `limit` | Apply at least one limit without changing which operations the agent can use. |
+
+Without an allow rule, otherwise eligible tools stay available unless a matching denial blocks them. When several policies match, the lowest value for each limit wins. For autonomous operations, a condition set to `false` for verification or consent means that fact is optional.
+
+## Limit reads for one agent
+
+On Shield or Sovereign, an organization owner or admin can assign custom policies to a voice agent. To cap `call_status` without restricting other tools, choose the `limit` effect for its `read` operation. For example, a limit of two grants per minute and six per session allows a short burst while bounding total use.
+
+The default grant lifetime is 10 seconds. A policy can shorten it to 1 through 9 seconds. Each cap accepts 1 through 100 and counts grants for that tool and operation in the session, including grants that expire unused. The minute cap uses a rolling 60-second window.
+
+## Test policy behavior
+
+Ask your administrator to simulate the operation for a test agent with the expected call direction, state, verification, and consent. Simulation evaluates assigned policies without issuing a grant. A live permission preview also considers the active session's tools and current usage.
+
+Review the complete set of assigned agents when publishing a new version. Archiving a policy removes its assignments. Removing the last allow can broaden access.
+
+## Require verification or consent
+
+To restrict reads to verified callers, use `allow` with `caller_verified: true`. To require consent too, set `consent_required: true`. Check all other assigned allows for the same operation. A less restrictive allow can still authorize it.
+
+<Warning>
+  Before introducing the first allow, include every operation the agent should retain, including `search_knowledge` if needed. An unmatched operation returns `permission_missing`.
+</Warning>
+
+Verification and consent must come from a trusted source independent of the model. The facts apply only to the current runtime session generation and expire after 1 through 300 seconds. If the session restarts, verify the new generation before relying on previous results.
+
+## Verify a caller with a signed assertion
+
+Use this flow when your backend has authenticated a caller and can associate that person with a specific SIP or WebRTC call. Never infer account ownership from a calling number, a SIP header, or a statement made to the agent.
+
+### Set up the issuer
+
+Ask an organization owner or admin to register your HTTPS issuer identifier and the raw 32-byte Ed25519 public key encoded as unpadded base64url. Keep the private key in your backend. Use the returned key ID as `kid`. Each organization supports one current issuer and key. Replacing or disabling it invalidates existing signed evidence.
+
+Once you configure an issuer, unsigned attestations can only clear verification and consent. Disabling the issuer keeps that restriction in place. Calls can still use tools that permit anonymous access.
+
+### Require a hybrid signature
+
+On Shield and Sovereign, an administrator can register an ML-DSA-65 key alongside the issuer's Ed25519 key.
+Encode the 1,952 raw public key bytes as unpadded base64url in `ml_dsa_public_key`.
+Keep the 32-byte Ed25519 key in `public_key`. Rotate both keys together with a new
+key ID. You can't remove the second key during rotation.
+
+For a hybrid issuer, sign the ASCII bytes of the complete compact JWT, including
+its EdDSA signature, with pure ML-DSA-65 using the UTF-8 context `kegryn-session/v1`.
+Send the 3,309-byte signature as unpadded base64url in `ml_dsa_signature` next to
+`assertion`. Keep the JWT algorithm unchanged. Both signatures must verify.
+Omit the detached signature for Ed25519-only issuers.
+
+### Bind the identity to the call
+
+1. Call `GET /v1/calls/{call_id}/identity` from your backend with `session-identity:read`. Use the returned organization, call, agent, session, generation, and revision. Only active sessions are eligible.
+2. Sign a compact JWT using Ed25519. Include exactly the three protected header fields `alg` set to `EdDSA`, `typ` set to `kegryn-session+jwt`, and `kid` set to the registered key ID.
+3. Send the JWT in `{"assertion":"<signed-jwt>"}` to `PUT /v1/authorization-sessions/{session_id}/identity` with `session-identity:write`. Use your Kegryn organization token in the Authorization header. Keep the assertion out of tool arguments, transcripts, and logs.
+
+Use the following JWT claims.
+
+| Claim | Value |
+| --- | --- |
+| `iss`, `aud` | Your registered issuer and the exact audience `kegryn:session-identity`. |
+| `sub` | An opaque customer ID. Avoid phone numbers, names, and email addresses. |
+| `organization_id`, `agent_id`, `call_id`, `session_id` | The UUIDs from the live identity response. |
+| `generation`, `expected_revision` | The live generation and the current `revision` as integers. Start with the returned revision, including zero. |
+| `authentication_method` | Your method identifier, such as `passkey`. Both this value and `sub` accept 1–128 ASCII letters, digits, underscores, or hyphens. |
+| `auth_time`, `iat`, `exp` | Authentication, issuance, and expiration times in whole Unix seconds. Issue within 60 seconds of submission. Set expiry at most 300 seconds after issuance and at most 900 seconds after authentication. |
+| `consent` | Set to `true` only when the caller gave consent for this session. Verification alone does not establish consent. |
+
+Each accepted assertion increments the revision and invalidates unused grants for the previous revision. HTTP 409 means the session, revision, or signing key may have changed. Read the live state again and confirm the caller still controls the session before signing a new assertion.
+
+### Handle verification limits
+
+Kegryn accepts up to 120 identity submissions per live session generation in a rolling 60-second window. Invalid assertions, stale revisions and failed provider checks count toward this limit. Failed sign-ins that never reach Kegryn do not count. On HTTP 429, stop retrying and wait for the window to clear. Read the current revision before submitting fresh evidence.
+
+Reaching the limit does not change the current identity or cancel outstanding grants. To revoke access immediately, [clear the identity](#withdraw-consent-or-clear-identity) through the attestation endpoint. This action remains available while identity submissions are limited.
+
+### Require an OpenID Connect login
+
+An organization admin can require an OpenID Connect (OIDC) ID token alongside the signed assertion. Register the provider's exact HTTPS issuer and the client ID of your backend application as the issuer setting `oidc`. Include the setting when rotating your signing key. Replacing the issuer configuration without `oidc` returns the organization to assertion-only verification.
+
+Your backend runs the authorization code flow with PKCE, checks the callback state, and associates the login with the caller. Keep client secrets, authorization codes and refresh tokens in your backend. Kegryn accepts RS256 or ES256 ID tokens with one audience. The provider must serve discovery and its JWKS on the same public HTTPS origin on port 443 without redirects.
+
+1. Read the live session binding before starting login. Generate 32 random bytes for each login and encode them as unpadded base64url in `nonce_salt`.
+2. Set the OIDC authorization request's `nonce` to the unpadded base64url SHA-256 digest of the UTF-8 string `key_id:session_id:generation:nonce_salt`. Use the current Kegryn signing key ID, lowercase hyphenated UUIDs and a decimal generation. Request `auth_time` using `max_age`.
+3. Validate the ID token in your backend. Set the Kegryn assertion's `sub` to the unpadded base64url SHA-256 digest of the provider issuer, one zero byte, and the provider subject, in that order. Encode both strings as UTF-8. Keep the assertion's `iss` set to your registered signing issuer.
+4. Include the original `nonce_salt`, set `authentication_method` to `oidc`, and copy the ID token's `auth_time`. Issue the assertion after the ID token and set its expiry no later than either token's allowed lifetime. Keep consent and delegations in the signed assertion.
+5. Submit both tokens from your backend to the same identity endpoint.
+
+```json
+{
+  "assertion": "<customer-signed-session-jwt>",
+  "id_token": "<provider-id-token>"
+}
+```
+
+Kegryn verifies the login on every update. A new key, session or generation requires a new login. For step-up or a handoff, obtain fresh authentication. A provider login alone grants no tool permissions. To revoke access when the provider is unavailable, [clear the identity](#withdraw-consent-or-clear-identity).
+
+### Limit consent to specific operations
+
+Set `consent` to `false` to withhold session-wide consent. Include only the operations the caller approved in `consent_scopes`. For example, if your assertion expires at Unix second `1800000300`, these claims let consent for a write expire before consent for a read.
+
+```json
+{
+  "consent": false,
+  "consent_scopes": [
+    { "scope": "accounts:read", "exp": 1800000300 },
+    { "scope": "accounts:write", "exp": 1800000060 }
+  ],
+  "delegations": ["accounts:read"]
+}
+```
+
+Use live Unix timestamps in seconds. Each expiry must be in the future and no later than the assertion's `exp`. Supply up to 32 unique, exact operations. Kegryn rejects wildcards and rejects session-wide consent combined with nonempty scopes. For delegated access, every delegation needs a matching consent scope or session-wide consent. In the example, the agent can request delegated reads only. Consent alone never grants permission.
+
+On the call identity response, `consent` describes session-wide consent. Read `consent_scopes` for active individual approvals. Kegryn rechecks the operation at issuance and execution. A missing or expired approval can return `consent_required`. To test this in a simulation, set `consent` to `false` and supply `signals.consent_scopes`.
+
+### Withdraw consent or clear identity
+
+Submit a replacement assertion with the current revision. Remove the withdrawn scope and its matching delegation. Keep all remaining scopes and their original expiry times. Each update retires outstanding grants. The audit history records the previous and replacement lists.
+
+To keep the caller verified while withdrawing consent, sign a new assertion with `consent: false` and omit `consent_scopes`, `delegations`, and `transfer_target`. To clear both facts, use `PUT /v1/authorization-sessions/{session_id}/attestation` with `authorization-attestations:write`. Supply the current `generation` and `expected_revision`, set both `caller_verified` and `consent` to `false`, and set `ttl_seconds` to 1. The change takes effect immediately.
+
+Require `caller_verified` and `consent_required` in policies for protected operations. A signed identity does not grant access to customer records on its own. Your upstream service must still enforce resource ownership.
+
+## Delegate a tool operation
+
+By default, an agent acts under its own authority. For a customer-specific read, set `conditions.authority` to `delegated` on an allow policy. This requires current signed caller evidence, consent, and an exact tool and operation in the caller's delegation. An autonomous allow for the same operation cannot bypass that requirement. Explicit denials still take precedence.
+
+For example, use these fields in a policy for the `account_balance` tool.
+
+```json
+{
+  "conditions": {
+    "authority": "delegated",
+    "authentication_method": "mfa",
+    "max_auth_age_seconds": 120,
+    "direction": "any",
+    "call_state": "active",
+    "caller_verified": true,
+    "consent_required": true
+  },
+  "permissions": [
+    { "tool": "account_balance", "operation": "read", "effect": "allow" }
+  ],
+  "limits": { "ttl_seconds": 5 }
+}
+```
+
+Use the exact authentication method your issuer reports. Omit `authentication_method` to accept any signed method. The maximum authentication age is 1–900 seconds and defaults to 300. Freshness uses `auth_time`, so reissuing an assertion cannot extend an old login.
+
+In your backend, confirm that the caller can perform the operation and consents to it. Add the following claims to the [signed session assertion](#bind-the-identity-to-the-call).
+
+```json
+{
+  "consent": true,
+  "authentication_method": "mfa",
+  "delegations": ["account_balance:read"]
+}
+```
+
+Include at most 32 distinct `tool_name:operation` entries. Wildcards are invalid. Each new assertion replaces the full list. Omit the list to withdraw delegated authority. To withdraw all consent, also set `consent` to `false` and remove `consent_scopes`.
+
+Delegation cannot enable an unbound tool, authorize an unapproved endpoint, or grant access to another customer's records. Your service must enforce account ownership. Kegryn does not forward the caller's assertion or exchange it for a provider access token.
+
+### Exchange a caller access token
+
+Use `oauth2_token_exchange` for a delegated HTTP read when your authorization server supports [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693). Your backend must verify that the subject access token belongs to the authenticated caller. Use a short-lived token intended for the exchange server. Never send a refresh token, ID token or Kegryn API key as the subject token.
+
+1. [Create a tool credential](/tools/configuration#authenticate-http-reads) with one allowed resource origin, an exact token URL, a resource audience and the minimum downstream scopes. Your authorization server must accept HTTP Basic client authentication. Approve the token POST and the resource GET for the same credential.
+2. Configure delegated authority and obtain consent for the tool operation. Add the following claim to your signed session assertion alongside the matching `delegations` entry. Compute `subject_token_sha256` as the unpadded base64url SHA-256 digest of the exact access token bytes.
+
+   ```json
+   {
+     "exchange": {
+       "credential_id": "09de1250-073c-4af0-9bd6-78c1743e5267",
+       "scope": "accounts:read",
+       "subject_token_sha256": "<digest>"
+     }
+   }
+   ```
+
+3. Send the token separately from your trusted backend to `PUT /v1/authorization-sessions/{session_id}/identity`. Include `id_token` separately if you require OIDC.
+
+   ```json
+   {
+     "assertion": "<signed-session-assertion>",
+     "subject_token": "<caller-access-token>"
+   }
+   ```
+
+Kegryn encrypts the subject token and binds it to one credential and one operation per identity revision. A replacement assertion replaces the entire exchange binding. Omit both the claim and token to withdraw it. Clearing identity or approving a transfer also clears the binding. Never put either token in tool inputs.
+
+For each eligible invocation Kegryn requests a new bearer access token with the credential's audience and scopes. The provider must return `issued_token_type` equal to `urn:ietf:params:oauth:token-type:access_token` and a positive `expires_in`. If it returns `scope`, the scopes must match the request. Kegryn checks the exchange binding before granting execution. Before releasing the bearer token, Kegryn rechecks the current policy, plan, session, tool binding and endpoint approvals. It never caches the exchanged token or falls back to client credentials. Your resource server must still check record ownership.
+
+### Handle a step-up challenge
+
+When evidence is missing, too old, or uses the wrong method, the tool returns `authentication_required` without executing. Your backend can then complete the following steps.
+
+1. Read `GET /v1/calls/{call_id}/identity`. Match an entry in `challenges` by tool and operation. Each challenge expires after 120 seconds.
+2. Authenticate the caller again in your trusted application. Keep passwords, one-time codes, and assertions out of the voice conversation.
+3. Sign a new assertion including the matching `challenge_id`, fresh `auth_time`, current `expected_revision`, consent, and the approved delegation. Submit it to `PUT /v1/authorization-sessions/{session_id}/identity`.
+4. After a successful response, request the operation again with a new task ID. Kegryn reevaluates eligibility before granting execution. Completing the challenge never executes the original request.
+
+A revision change retires outstanding challenges and unused grants. On HTTP 409, fetch the latest session state and verify the caller before signing again.
+
+To test a policy without issuing a grant, use `POST /v1/authorization-policies/simulate` with hypothetical `delegated_scope`, `authentication_method`, and `authentication_age_seconds` alongside the other call facts. Simulation and live permission previews can report `challenge` but never create a challenge.
+
+## Check live call context
+
+Use these optional conditions on an `allow` policy to protect an operation. Kegryn checks them when granting access and again before execution. A second allow for the same operation and call context cannot override a failed check.
+
+| Condition | Required evidence |
+| --- | --- |
+| `require_active_media` | The call's media state must be `active`. Putting the call on hold blocks execution. |
+| `require_normal_geo` | Your issuer must explicitly sign `geo_anomaly: false`. |
+| `require_normal_number` | Your issuer must explicitly sign `number_anomaly: false`. |
+
+Your backend evaluates geography and number changes using signals it trusts. Include the two optional boolean claims in the [signed assertion](#bind-the-identity-to-the-call). Omit a flag if you cannot determine it. Missing or expired evidence fails a check that requires it. Never use caller ID alone as proof of identity. Keep raw addresses, telephone numbers, and location coordinates out of these claims.
+
+Submit a new signed assertion with the current revision when your assessment changes. This invalidates outstanding grants. Kegryn cannot detect changes to external signals until your backend updates them or the evidence expires.
+
+### Limit activity across a session
+
+Both optional limits accept integers from 1 through 100 and use a rolling 60-second window.
+
+- `max_session_grants_per_minute` counts tool grants across all operations in the session. For example, a limit of 10 blocks the next grant for a protected operation once the session has received 10 grants. Consuming an existing grant does not count it twice.
+- `max_verifications_per_minute` blocks protected operations when the current generation has more accepted signed assertions than the limit. This includes successful refreshes. It does not count failed sign-ins at your identity provider or prevent consent withdrawal.
+
+Test these checks with the optional `signals` object in a policy simulation. Set `media_state`, `geo_anomaly`, `number_anomaly`, `session_grants`, and `verifications` to hypothetical values. Simulation cannot change live facts.
+
+## Authorize a call transfer
+
+Use this flow when your own phone system handles routing. A transfer requires an active call, active media, and a delegated allow for the reserved `call_transfer:write` operation. Configure the following fields on the agent's policy.
+
+```json
+{
+  "conditions": {
+    "authority": "delegated",
+    "max_auth_age_seconds": 300,
+    "direction": "any",
+    "call_state": "active",
+    "caller_verified": true,
+    "consent_required": true,
+    "require_normal_number": true
+  },
+  "permissions": [
+    {
+      "tool": "call_transfer",
+      "operation": "write",
+      "effect": "allow",
+      "transfer_targets": ["support_gh", "billing_gh"]
+    }
+  ],
+  "limits": { "max_verifications_per_minute": 5 }
+}
+```
+
+Use up to 32 distinct routing aliases. Start each with a lowercase letter and use up to 64 lowercase letters, digits, hyphens, or underscores. Keep the mapping from aliases to real destinations in your phone system. Wildcards, phone numbers, and SIP URIs are invalid. Transfer permissions do not accept tool token TTL or per-tool invocation limits.
+
+1. Obtain the caller's consent and sign an assertion with `delegations: ["call_transfer:write"]`, `transfer_target: "support_gh"`, and `consent: true`. Include any required anomaly flags. Submit the assertion and save its new revision.
+2. From your trusted backend, call `POST /v1/authorization-sessions/{session_id}/transfer` with the `session-transfers:write` scope. Send the current generation, updated revision, and the same target.
+
+   ```json
+   {
+     "generation": 1,
+     "expected_revision": 4,
+     "target": "support_gh"
+   }
+   ```
+
+3. Check the response's `outcome`. Route only on `allow` and only to the returned target. A successful HTTP response can also contain `deny` or `challenge`. For a challenge, [complete step-up](#handle-a-step-up-challenge) before requesting a new decision. On HTTP 409, refresh the session state and confirm the caller's intent.
+
+Kegryn clears verification, consent, signed context, and delegated authority atomically with approval. Unused grants and outstanding challenges become invalid. If routing fails, the old identity remains cleared. Authenticate again after the handoff before accessing protected tools. Kegryn does not place the transfer or intercept routing performed outside this flow.
+
+## Investigate a decision
+
+Find the authorization [audit event](/data/audit-events) and give its `target_id` to your administrator. It identifies the decision. Check whether the denial occurred when Kegryn issued or consumed the grant, then review the reason, policy versions, and matching conditions.
+
+| Reason | What to check |
+| --- | --- |
+| `explicit_deny` | Look for a matching deny on any assigned policy. |
+| `authentication_required` | Follow the step-up flow using the current challenge. |
+| `exchange_required` | Supply the signed exchange binding for this exact credential and operation and use delegated authority. |
+| `delegation_missing` | Check that your signed assertion includes the exact tool and operation. |
+| `authority_changed` | The authority required by the policy changed after issuance. Request a fresh grant. |
+| `geo_unknown`, `number_unknown` | Supply current signed evidence for the required check. |
+| `geo_anomaly`, `number_anomaly` | Your issuer flagged a risk. Reassess the caller before retrying. |
+| `media_inactive` | Wait for active media before requesting access. |
+| `verification_velocity`, `session_velocity` | Review recent verifications or grants and wait for the rolling window to clear. |
+| `transfer_not_allowed`, `transfer_target_denied` | Check the delegated policy and approved destination aliases. |
+| `identity_changed` | The identity revision changed or expired. Verify the caller again before requesting a new grant. |
+| `caller_unverified` or `consent_required` | Check the attestation's expiry and session generation. |
+| `minute_limit` or `session_limit` | Check earlier grants for the same operation. A session cap lasts for the session. |
+| `binding_unavailable` | Check the binding, pinned version, and whether the session started after you enabled it. |
+
+## HTTP destination approvals
+
+A custom HTTP read needs an active [endpoint approval](/tools/configuration#http-endpoint-approvals) in the call's organization. Kegryn checks approval when it issues the grant and again when it consumes the grant, before dispatch.
+
+Revoking the approval blocks unused grants tied to its ID. Reapproving the same URL creates a new approval ID for future grants. An invocation that already consumed its grant may finish.
+
+## Credential separation
+
+Developer API credentials authenticate management requests. Provider credentials authenticate model services. Tool authorization is a separate, short-lived permission for an individual operation.
+
+Agent instructions cannot override an authorization decision. A denied or expired grant does not permit execution.

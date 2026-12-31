@@ -1,0 +1,32 @@
+---
+title: "Storage integrations"
+description: "Configure and verify S3-compatible recording storage."
+---
+
+Storage integrations specify the customer-owned S3-compatible bucket for call recordings and uploaded Knowledge PDFs.
+
+## Configuration
+
+| Field | Requirement |
+| --- | --- |
+| Name | 1 to 128 characters |
+| Endpoint URL | HTTPS origin, without a path other than a trailing slash, query or fragment |
+| Bucket | Existing compatible bucket |
+| Access key ID | Storage credential identifier |
+| Secret access key | Write-only storage secret |
+
+All five fields are required. Use a publicly reachable HTTPS endpoint that supports virtual-hosted requests signed with the `us-east-1` region.
+
+## Verify access
+
+Creation, credential rotation and connection testing verify access by writing a temporary object, reading it back and deleting it. Grant only the required object permissions within the intended storage scope. A failed cleanup can leave a verification object in the bucket.
+
+Replacement credentials are verified before being saved. A successful test confirms access at that time, not future availability.
+
+## Recording configuration
+
+Recording is separately enabled through the integration's recording policy. New integrations start with recording disabled. Kegryn verifies bucket access before enabling recording.
+
+Ensure you have the required permissions and consent before recording calls. Retention and bucket lifecycle rules should be coordinated so recordings are not removed unexpectedly.
+
+See [Recordings](/data/recordings) and [Retention policies](/data/retention-policies).

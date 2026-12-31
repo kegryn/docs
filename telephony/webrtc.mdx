@@ -1,0 +1,119 @@
+---
+title: "Browser calling"
+description: "Start a WebRTC call from an HTTPS page and play a voice agent’s response."
+---
+
+Use your backend to create a single-use session for a configured voice agent. The browser SDK handles microphone capture, connection setup and call teardown.
+
+## Before you start
+
+[Configure a voice agent](/guides/configure-agent). Set `KEGRYN_AGENT_ID` and `KEGRYN_TOKEN` on your backend. Replace `https://app.example.com` below with the origin of your calling page.
+
+Install the Kegryn browser SDK archive in your frontend project. Replace the path with the location of your package.
+
+```bash
+npm install ./kegryn-browser-0.1.0.tgz
+```
+
+## Create a session on your backend
+
+Give your backend an organization token with both `webrtc:write` and `calls:write`. Keep the token on the server. Choose the agent and the exact HTTPS origin of the page that will start the call. Include a nonstandard port if needed and omit paths and trailing slashes.
+
+In your application's authenticated `POST /api/voice-session` handler, check that the user can call this agent before requesting a session. Limit requests per user because connected calls consume usage and concurrency.
+
+```js
+export async function createVoiceSession() {
+  const response = await fetch("https://api.kegryn.com/v1/webrtc/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.KEGRYN_TOKEN}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      agent_id: process.env.KEGRYN_AGENT_ID,
+      origin: "https://app.example.com",
+    }),
+  });
+
+  if (!response.ok) throw new Error(`Session request failed (${response.status})`);
+  const session = await response.json();
+  return Response.json(session, { headers: { "Cache-Control": "no-store" } });
+}
+```
+
+Kegryn returns `201` with `{ success: true, data: ... }`. The SDK accepts this response or just its `data` object. Your backend should return the session only after a successful request.
+
+The response includes temporary ICE server credentials, a signaling URL and a client secret valid for 60 seconds. Send it only to the requesting browser. Keep it out of logs, URLs and persistent storage.
+
+## Connect from a user gesture
+
+Add the controls below and run the JavaScript in your bundled frontend after the elements load. The page must allow microphone access.
+
+```html
+<button id="start">Call agent</button>
+<button id="stop" disabled>Hang up</button>
+<audio id="voice" controls></audio>
+<p id="status" role="status"></p>
+```
+
+```js
+import { connect } from "@kegryn/browser";
+
+const start = document.querySelector("#start");
+const stop = document.querySelector("#stop");
+const audio = document.querySelector("#voice");
+const status = document.querySelector("#status");
+
+start.onclick = async () => {
+  start.disabled = true;
+  stop.disabled = false;
+  const controller = new AbortController();
+  const { signal } = controller;
+  stop.onclick = () => controller.abort();
+  status.textContent = "Connecting…";
+
+  try {
+    const response = await fetch("/api/voice-session", { method: "POST", signal });
+    if (!response.ok) throw new Error("Session unavailable");
+    const call = await connect(await response.json(), { signal });
+    audio.srcObject = call.remoteStream;
+    status.textContent = "Connected";
+    await audio.play().catch(() => {
+      status.textContent = "Press Play to hear the agent.";
+    });
+    await call.closed;
+    status.textContent = "Call ended";
+  } catch (error) {
+    status.textContent = signal.aborted ? "Call cancelled" : error.message;
+  } finally {
+    controller.abort();
+    audio.srcObject = null;
+    start.disabled = false;
+    stop.disabled = true;
+  }
+};
+```
+
+Use `call.setMuted(true)` to mute the microphone and `call.setMuted(false)` to resume. Muting keeps the session active. Call `call.hangup()` or abort the signal to release the microphone and end the call.
+
+## Check or end a session from your backend
+
+Keep the session ID returned at creation. The SDK exposes the same ID as `call.id`. Use the organization token on your backend for these requests.
+
+| Method | Path | Required scopes |
+| --- | --- | --- |
+| GET | `/v1/webrtc/sessions/{session_id}` | `webrtc:read` and `calls:read` |
+| DELETE | `/v1/webrtc/sessions/{session_id}` | `webrtc:write` and `calls:write` |
+
+GET returns `data.id` and `data.state`. A session starts as `created`, moves to `connecting` during negotiation and becomes `active` when the call starts. Terminal states include `completed`, `failed`, `cancelled` and `expired`. Sessions that never connected are retained briefly and can subsequently return `404`.
+
+DELETE returns `204` with no body. It invalidates an unused credential or pending connection immediately. For a live call, media and microphone cleanup can take a few seconds. Repeating DELETE on a known terminal session also returns `204`.
+
+The SDK opens `wss://rtc.kegryn.com/v1/webrtc/signaling` using the temporary credential. Keep the organization token out of the WebSocket and browser.
+
+## Troubleshoot a connection
+
+- **Permission denied**. Check microphone permissions for the calling page and any embedding iframe.
+- **Session rejected**. Check the browser origin and request a fresh session for every attempt. A previous attempt may have consumed the secret.
+- **No audio**. Check playback permissions and inspect `await call.getStats()`. On restricted networks, try `connect(session, { iceTransportPolicy: "relay" })` with a fresh session to require TURN.
+- **Custom clients**. Use one bidirectional PCMU audio track with 20 ms packets. The separate `POST /v1/webrtc/ice-credentials` operation only supplies connectivity credentials. It does not start a call.

@@ -1,0 +1,130 @@
+---
+title: "Tool configuration"
+description: "Manage tool definitions, immutable versions, agent bindings, and endpoint approvals."
+---
+
+## Tool catalog
+
+Use `/v1/tools` to manage tools owned by your organization and discover built-ins. Use an organization token with `tools:read` for catalog reads or `tools:write` for catalog writes. See [Authentication](/authentication) for bearer authentication.
+
+| Method and path | What it does |
+| --- | --- |
+| `POST /v1/tools` | Register a custom tool and publish version 1 |
+| `GET /v1/tools` | List tools visible to the organization |
+| `GET /v1/tools/{tool_id}` | Read a tool and its latest version |
+| `PATCH /v1/tools/{tool_id}` | Set `status` to `active` or `disabled` |
+| `DELETE /v1/tools/{tool_id}` | Remove a tool from the catalog after revoking its active bindings |
+| `POST /v1/tools/{tool_id}/versions` | Publish a new immutable version |
+| `GET /v1/tools/{tool_id}/versions` | List the tool's versions |
+| `GET /v1/tools/{tool_id}/versions/{version}` | Read a specific version |
+| `POST /v1/tools/validate` | Dry-run validation of `input_schema` and `output_schema` |
+
+The tool's name and operation are fixed at registration. To change a description, schema, or endpoint, publish a new version. The version request takes `description`, `input_schema`, `output_schema`, and `configuration`. Publishing keeps existing agent pins in place.
+
+Use an object at the root of each schema. Define `properties`, give each property a `description`, and set `additionalProperties` to `false` for every object. Bound non-enum strings with `maxLength`, arrays with `maxItems`, and non-enum numbers with `minimum` and `maximum`. Kegryn validates a restricted schema profile. The validation endpoint returns `data.valid: true` on success or HTTP `400` with a validation error.
+
+## Agent bindings
+
+Use the tool's catalog UUID as `tool_id` for every binding request, including updates and deletes. The separate `binding_id` identifies the agent's assignment. Listing bindings reports `pinned_version`, `enabled`, and `executable`. For these routes, organization tokens use `voice-agents:read` or `voice-agents:write` as appropriate.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /v1/agents/{agent_id}/tools` | List agent bindings |
+| `POST /v1/agents/{agent_id}/tools` | Bind `tool_id` and `version` to the agent |
+| `PATCH /v1/agents/{agent_id}/tools/{tool_id}` | Change the pinned `version`, set `enabled`, or do both |
+| `DELETE /v1/agents/{agent_id}/tools/{tool_id}` | Remove the binding and revoke its permissions |
+
+Changing a version pin applies to new sessions. Disabling or removing a binding revokes its permissions for existing sessions too.
+
+Kegryn manages `search_knowledge` through Knowledge attachments. [Attach a collection](/guides/attach-knowledge) with `PUT /v1/knowledge/{knowledge_id}/agents/{agent_id}`. The tool appears automatically when an eligible session starts.
+
+Use the same binding routes for [call status](/guides/enable-agent-tools#enable-call-status) and custom HTTP reads. Configure grant lifetime and invocation caps in [authorization policies](/tools/authorization), separately from the version pin.
+
+## HTTP endpoint approvals
+
+An approval covers one organization, one HTTP method, and one HTTPS URL including its path, and the optional credential ID. A custom read with a matching, active approval can be executable. Registration and binding can happen before approval.
+
+An organization owner or admin approves and revokes endpoints. With the `tool-endpoints:read` scope, use `GET /v1/tool-endpoints` to check active and revoked approvals. See the [HTTP read walkthrough](/guides/enable-agent-tools#connect-an-http-read).
+
+## Authenticate HTTP reads
+
+Use a separate organization credential for each upstream identity. Your Kegryn bearer token authorizes the management API. The upstream credential authenticates requests to your service. Keep both out of tool arguments, descriptions, URLs and agent instructions.
+
+1. Send this body to `POST /v1/tools/credentials` with `tool-credentials:write`. Supply the real token from your secret manager in your backend.
+
+   ```json
+   {
+     "name": "Registry reader",
+     "type": "bearer",
+     "allowed_origins": ["https://registry.example.com"],
+     "secret": { "token": "<upstream-token>" }
+   }
+   ```
+
+2. Copy the returned credential ID into the tool version's `configuration`. Omit `credential_id` for a public endpoint.
+
+   ```json
+   {
+     "method": "GET",
+     "endpoint": "https://registry.example.com/api/institution",
+     "credential_id": "4dc1d3ec-d8fd-4e2a-817e-378185299384",
+     "timeout_ms": 3000
+   }
+   ```
+
+3. Ask an organization owner or admin to approve the exact GET URL with that credential ID. An anonymous approval cannot authorize a credential. For OAuth, also approve POST to the exact token URL with the same credential ID.
+4. Pin the version to the agent and check that it is executable. Confirm access with a test call using a known record.
+
+### Choose a credential type
+
+| Type | Fields in `secret` | Additional settings |
+| --- | --- | --- |
+| `bearer` | `token` | Sends an Authorization bearer token. |
+| `api_key` | `value` | Set `configuration.header` to a custom header such as `X-API-Key` or `X-Registry-Token`. Query keys are unsupported. |
+| `basic` | `username`, `password` | Sends HTTP Basic credentials over HTTPS. |
+| `oauth2_token_exchange` | `client_id`, `client_secret` | [Exchange a caller access token](/tools/authorization#exchange-a-caller-access-token) using RFC 8693. Set one allowed resource origin, `configuration.token_url`, `audience` and nonempty `scopes`. Approve both endpoints. |
+| `oauth2` | `client_id`, `client_secret` | Uses the OAuth 2.0 client credentials grant. Set `configuration.token_url` and optionally `scopes` and `audience` inside `configuration`. The issuer must accept HTTP Basic client authentication and return a bearer token. Kegryn caches tokens with a known lifetime per credential revision. |
+| `mtls` | `certificate`, `private_key` | Supply a matching PEM certificate chain and private key. The server must use a publicly trusted certificate. |
+| `hmac_sha256` | `value` | Use a random signing key of at least 32 bytes. |
+
+For HMAC, verify `X-Kegryn-Signature` against `sha256=` followed by the lowercase hex HMAC-SHA256 digest. Join the following values with a single newline and no trailing newline, in order.
+
+- `X-Kegryn-Timestamp` in Unix seconds
+- `GET`
+- The destination host
+- The encoded request path including the query string
+
+Reject stale timestamps and compare signatures in constant time.
+
+### Manage credentials
+
+Use `GET /v1/tools/credentials` with `tool-credentials:read` to list metadata. Secret values are write-only. You can set `expires_at` to a future RFC 3339 timestamp. If your deployment provides projected secrets, set `mounted: true` and omit `secret`. Your operator must provision the matching revision before use.
+
+Use `tool-credentials:write` for these POST operations under `/v1/tools/credentials/{credential_id}`.
+
+- `/verify` checks local availability and secret format. It makes no upstream request. A successful check cannot confirm provider access.
+- `/rotate` accepts `expected_revision` and a replacement `secret`. Include `expires_at` again to retain an expiry. Rotation preserves the credential ID and approvals. Refetch metadata on HTTP 409.
+- `/revoke` blocks new dispatches immediately. Requests already sent may complete. Revoke the secret at the provider as well.
+
+## Knowledge fair use and indexing limits
+
+Every plan includes Knowledge indexing and live-call search. The indexing allowance applies to extracted text per organization.
+
+| Plan | Collections | Documents per organization | Maximum PDF | Indexed text per cycle | Reset |
+| --- | ---: | ---: | --- | --- | --- |
+| Developer | 1 | 5 | 10 MB | 10 MB | Start of the subscription billing cycle |
+| Core | 5 | 50 | 25 MB | 200 MB | Start of the subscription billing cycle |
+| Shield | 25 | 250 | 50 MB | 1 GB | Start of the subscription billing cycle |
+| Sovereign | Contracted | Contracted | Contracted | Contracted | Start of the UTC calendar month |
+
+An organization at its collection or document limit receives HTTP `409` when adding more. A PDF over the plan's upload limit returns HTTP `413`. Existing collections and sources remain available after a downgrade.
+
+<Note>
+  Kegryn counts UTF-8 bytes after parsing, before splitting the text into search chunks. MB and GB use decimal units. Embedded PDF images and attaching an existing collection to another agent use none of the allowance.
+</Note>
+
+A successfully indexed revision counts once, in the cycle when its indexing started. Automatic retries of the same revision use no additional allowance. A successfully indexed replacement counts as a new revision. Deleting a source removes it from search. Its indexed text still counts for that cycle.
+
+If indexing a revision would exceed the remaining allowance, its status becomes `quota_paused`. Kegryn rechecks paused revisions and resumes them automatically when the next cycle or an upgrade makes room. An upgrade within the current billing cycle applies the higher cap to usage already recorded in that cycle.
+
+The quota applies to indexing. Live calls can still search already-indexed documents. A paused revision leaves the previous indexed revision searchable until the new one succeeds.

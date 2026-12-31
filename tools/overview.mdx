@@ -1,0 +1,29 @@
+---
+title: "Overview"
+description: "Use built-in tools and approved HTTP reads in live calls."
+---
+
+Tools let your voice agent request an operation during a call. Kegryn checks the current call and grants permission for each invocation.
+
+| Tool | What it does | How to enable it |
+| --- | --- | --- |
+| [Call status](/tools/call-status) | Reads the state of the current call | Bind the built-in tool version to the agent |
+| `search_knowledge` | Searches indexed sources in the agent's attached Knowledge collections | [Attach a collection](/guides/attach-knowledge) with searchable sources |
+| Custom HTTP read | Looks up data through an approved HTTPS `GET` endpoint | Register a version, approve the endpoint, and bind the version to an agent |
+
+Your organization owns its custom tool definitions. You can publish versions independently of the agents that use them. Each binding pins a version, and each live session uses the bindings captured when it starts.
+
+<CardGroup cols={2}>
+  <Card title="Enable agent tools" icon="wrench" href="/guides/enable-agent-tools">
+    Configure a built-in tool or connect a custom HTTP read.
+  </Card>
+  <Card title="Tool configuration" icon="sliders" href="/tools/configuration">
+    Manage versions, bindings, and endpoint approvals.
+  </Card>
+  <Card title="Authorization" icon="shield" href="/tools/authorization">
+    Configure policies and investigate denied requests.
+  </Card>
+  <Card title="Execution" icon="play" href="/tools/execution">
+    Understand HTTP requests, results, and failures.
+  </Card>
+</CardGroup>

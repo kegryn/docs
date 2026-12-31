@@ -1,0 +1,37 @@
+---
+title: "Stream audit events"
+description: "Send Kegryn audit events to your OpenTelemetry collector and verify delivery to your SIEM."
+---
+
+On Shield and Sovereign, you can send new [audit events](/data/audit-events) to one destination per organization. Kegryn sends OpenTelemetry Protocol (OTLP) logs as JSON over HTTPS. Configure your collector to forward the logs to your security information and event management (SIEM) platform.
+
+## Connect a collector
+
+An organization owner or admin manages the destination. If you manage the collector, share its logs URL and authentication requirements with them. Choose a publicly reachable HTTPS logs endpoint that accepts OTLP/HTTP JSON directly. Kegryn does not follow redirects. Put credentials in headers and keep them out of the URL.
+
+### Test before enabling delivery
+
+1. Configure the collector to accept OTLP/HTTP JSON logs, typically at `/v1/logs`. Share any required credentials through a secure channel.
+2. Ask the administrator to save the destination with delivery disabled and send a test event.
+3. Look for `audit_stream.test` in the collector. The test record contains synthetic identifiers. If you see it at the collector but not in your SIEM, check routing and filters.
+4. Enable delivery after verifying the test. Streaming starts with new events. For earlier activity, request an [NDJSON export](/data/audit-events#export-a-time-range).
+
+<Warning>
+  Changing the destination URL or disabling delivery discards pending events. An in-flight request can still reach the previous destination.
+</Warning>
+
+## Process records
+
+Read the action from the log body or `kegryn.audit.action`. Use `kegryn.organization_id` to route events and `kegryn.audit.event_id` to deduplicate retries. The attributes `kegryn.audit.target_type` and `kegryn.audit.target_id` identify the affected resource. Check `kegryn.audit.actor_type` and, when present, `kegryn.audit.actor_id` for the actor.
+
+## Troubleshoot delivery
+
+Ask the administrator to check delivery health while you inspect collector logs.
+
+| Signal | Next step |
+| --- | --- |
+| Missing test event | Check the logs URL, TLS certificate, authentication headers, and collector response. |
+| Consecutive failures | Compare the last attempt with the last successful delivery. Kegryn retries failures with backoff. |
+| Rejected records | Inspect the collector's partial acceptance response. Recover missing events from an export and deduplicate by event ID. Kegryn does not replay a partially accepted batch. |
+
+Rotating credentials at the same URL while keeping the stream enabled preserves pending events. Pending events can expire when they leave the [audit window](/data/retention-policies#audit-events).

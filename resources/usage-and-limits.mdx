@@ -1,0 +1,68 @@
+---
+title: "Usage and limits"
+description: "Understand runtime metering, capacity and API request budgets."
+---
+
+## Plan entitlements
+
+| Capability | Developer | Core | Shield | Sovereign |
+| --- | --- | --- | --- | --- |
+| Monthly price | $29 | $199 | $799 | From $3,500 |
+| Team seats | 1 | 5 | 15 | Contracted |
+| Included concurrency | 3 | 15 | 50 | Contracted |
+| Additional concurrency | None | Up to 10 | Up to 50 | Contracted |
+| Maximum concurrency | 3 | 25 | 100 | Contracted |
+| [Maximum audit window](/data/retention-policies#audit-events) | 3 days | 7 days | 30 days | Contracted |
+| Extended audit window | None | None | 90 or 180 days by agreement | Contracted |
+| Customer storage for recordings and Knowledge | Yes | Yes | Yes | Yes |
+| [Indexed Knowledge text per cycle](/tools/configuration#knowledge-fair-use-and-indexing-limits) | 10 MB | 200 MB | 1 GB | Contracted |
+| Multi-trunk failover | No | Yes | Yes | Yes |
+| [Custom authorization policies](/tools/authorization) | No | No | Yes | Yes |
+| [NDJSON audit exports](/data/audit-events#export-a-time-range) | No | Yes | Yes | Yes |
+| [SIEM and OpenTelemetry streaming](/data/audit-streaming) | No | No | Yes | Yes |
+
+SIP and WebRTC calls share the same concurrency limit and billing rates. Extra sessions cost $15 each per month on Core and Shield.
+
+These are plan defaults, not guaranteed available capacity. Effective entitlements depend on your active subscription or contract. Trunk limits and traffic admission also apply independently.
+
+## Voice and authorization
+
+You can use SIP and browser WebRTC on every plan. Kegryn supports 8 kHz voice activity detection and binds caller identity to the current session. Approve a tool endpoint before using it. A grant authorizes one operation and can be used only once.
+
+Kegryn requires both Ed25519 and ML-DSA-65 signatures on grants and rotates grant signing keys automatically. This protection applies to every plan. Shield and Sovereign also support [hybrid caller identity assertions](/tools/authorization#require-a-hybrid-signature).
+
+## Audit evidence
+
+Review authorization decisions within your plan's audit window. Core and higher plans include signed exports. Shield and Sovereign add [linked checkpoints](/data/audit-events#verify-an-exported-page) and long-term archival signatures. To preserve verifiability, retain the exact response bytes and authenticated public keys.
+
+## Usage credit
+
+Developer includes $10, Core $90 and Shield $300 per billing cycle. Kegryn spends monthly credit first. Unused monthly credit expires at the end of the cycle. Prepaid funds carry forward. Minimum top-ups are $10 on Developer, $25 on Core and $50 on Shield. Sovereign terms are set by contract.
+
+## Metering
+
+The standard usage meters are runtime_second and authorization_token. Monetary amounts in usage records are expressed in USD micros, where one dollar equals 1,000,000 micros.
+
+| Meter | Standard unit price |
+| --- | --- |
+| Runtime second | 500 micros ($0.0005, equivalent to $0.03/minute) |
+| Authorization token | 1,000 micros ($0.001) |
+
+On self-service plans, 1,000 successfully minted ephemeral authorization tokens cost $1. Built-in Knowledge search is included. Language model usage is billed by your provider. Carrier, model provider and external storage charges are separate. Contracted rates may differ. See [Pricing](https://kegryn.com/pricing) for commercial terms.
+
+Daily and monthly spending limits and maximum call duration are separate controls. Manage billing and subscriptions in the Kegryn console.
+
+## API rate limits
+
+| Request class | Account-wide requests/minute | Per-credential requests/minute |
+| --- | --- | --- |
+| GET and HEAD | 1200 | 600 |
+| Other methods | 600 | 300 |
+
+Both budgets apply on routes using standard rate-limit enforcement. Individual operations can have additional restrictions.
+
+Responses from this middleware expose X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset (Unix seconds) for the applicable budget selected by the middleware. A rate-limit rejection returns HTTP 429 with Retry-After in seconds.
+
+Respect Retry-After, reduce polling frequency and use bounded backoff. Do not treat the reported remaining budget as a reservation of future capacity.
+
+See [Error handling](/resources/error-handling).
