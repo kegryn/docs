@@ -201,5 +201,8 @@
       "og:type": "website",
       "twitter:card": "summary_large_image"
     }
+  },
+  "fonts": {
+    "family": "Instrument Sans"
   }
 }
