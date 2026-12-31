@@ -1,0 +1,47 @@
+---
+title: "Authentication"
+description: "Use a scoped organization token to test the Kegryn API and authenticate requests from your application."
+"og:type": "article"
+"og:site_name": "Kegryn Documentation"
+---
+
+Use an organization token for every endpoint in the public API reference. The token identifies your organization and limits which operations you can perform.
+
+## Test a request
+
+In the API reference, open an endpoint and paste the token value into the bearer token field. Start with a read request. The playground sends real requests to Kegryn, so writes can change your organization's resources.
+
+For a shell request, set `KEGRYN_API_ORIGIN` to `https://api.kegryn.com` and load `KEGRYN_API_TOKEN` from your secret manager. This example requires `tools:read`.
+
+```bash
+curl "$KEGRYN_API_ORIGIN/v1/tools" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN"
+```
+
+## Choose scopes
+
+Give each integration only the scopes it needs. Read and write scopes are separate.
+
+| Resource | Read | Write |
+| --- | --- | --- |
+| Voice agents and tool bindings | `voice-agents:read` | `voice-agents:write` |
+| [Session identity](/tools/authorization#verify-a-caller-with-a-signed-assertion) | `session-identity:read` | `session-identity:write` |
+| [Authorization policies](/tools/authorization#delegate-a-tool-operation) | `authorization-policies:read` | `authorization-policies:write` |
+| Authorization decisions | `authorization-decisions:read` | — |
+| [Session transfers](/tools/authorization#authorize-a-call-transfer) | — | `session-transfers:write` |
+| Session attestations | — | `authorization-attestations:write` |
+| Tool catalog | `tools:read` | `tools:write` |
+| [Tool credentials](/tools/configuration#authenticate-http-reads) | `tool-credentials:read` | `tool-credentials:write` |
+| Knowledge collections and attachments | `knowledge:read` | `knowledge:write` |
+| Retention policies | `retention:read` | `retention:write` |
+| Audit events | `audit:read` | — |
+| Tool endpoint approvals | `tool-endpoints:read` | — |
+
+Ask an owner or admin to approve or revoke [tool endpoints](/tools/configuration#http-endpoint-approvals). Manage billing and subscriptions in the console.
+
+## Troubleshoot authentication
+
+- HTTP `401` indicates a missing or invalid credential. Check the bearer prefix in your request and confirm the token is active.
+- For HTTP `403`, check the token's scopes, your plan, and any network restrictions.
+
+Keep tokens out of frontend code, source control, logs, and agent instructions. Use separate provider credentials for speech and model services.

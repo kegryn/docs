@@ -1,0 +1,56 @@
+---
+title: "Audit events and exports"
+description: "Find changes in your organization, investigate tool activity, and download audit events as newline-delimited JSON."
+---
+
+Use the audit log to answer questions like “Who revoked this endpoint?” or “Did a tool run after Kegryn allowed it?” Core, Shield and Sovereign include audit history and file exports. Shield and Sovereign also support [continuous streaming](/data/audit-streaming).
+
+## Find an event
+
+Use an [organization token](/authentication) with `audit:read` access. This request finds the latest endpoint revocations.
+
+```bash
+curl --get "$KEGRYN_API_ORIGIN/v1/audit-events" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN" \
+  --data-urlencode "action=endpoint.revoked" \
+  --data-urlencode "limit=20"
+```
+
+Each item in `data` has an event `id`, an `occurred_at` timestamp, an `action`, and actor and target fields. Use `target_id` to follow a specific resource. Filter by `actor_type` to distinguish a user, organization token, agent, or system event. A system event can have a null `actor_id`.
+
+| Action | What to investigate |
+| --- | --- |
+| `endpoint.approved`, `endpoint.revoked` | Match the target ID to the endpoint approval and the actor ID to the user. |
+| `authorization.allowed`, `authorization.denied` | Match the target ID to a [decision](/tools/authorization#investigate-a-decision) for the operation, reason, and policy versions. |
+| `tool.succeeded`, `tool.failed` | The target identifies the tool invocation. An allow decision alone does not prove execution succeeded. |
+| `agent.updated`, `knowledge_source.revision_changed` | Check when the voice agent configuration or searchable source revision changed. |
+| `organization_token.access_changed` | Review access changes for the token identified by the target ID. |
+
+## Export a time range
+
+On Core, Shield or Sovereign, ask an organization owner or admin for a newline-delimited JSON (NDJSON) export. Each line contains one event. Specify the organization and time range you need. The range includes the start time and excludes the end time.
+
+Your [audit visibility window](/data/retention-policies#audit-events) limits available history. Exports and streams omit event metadata, tool arguments, and conversation content.
+
+## Verify an exported page
+
+Core, Shield and Sovereign include signed exports. Shield and Sovereign also support linked checkpoints and long-term archival signatures. You can verify saved evidence after a plan change.
+
+Save the exact NDJSON response bytes and the `Kegryn-Audit-Checkpoint` and
+`Kegryn-Audit-Key` headers. Before trusting the key, compare its SHA-256 fingerprint
+with one obtained independently from your administrator. Hash the decoded key
+(32 Ed25519 bytes followed by 1,952 ML-DSA-65 bytes). All binary values and
+fingerprints use unpadded base64url.
+
+1. Split the checkpoint at the period. Decode the JSON manifest and signature separately.
+2. Verify the first 64 signature bytes with Ed25519ctx and the remaining 3,309 with
+   pure ML-DSA-65. Both cover the exact decoded manifest bytes with context
+   `kegryn-audit/v1`.
+3. Compare `sha384` with the SHA-384 digest of the NDJSON. Check the organization,
+   time range, offset, limit and record count against your request and response.
+4. To link pages, send the SHA-384 digest of the previous checkpoint header value
+   (without a newline) as `previous_checkpoint`. Check the next manifest's
+   `previous` value against that digest. Store the final digest independently.
+
+These checks detect changes to saved pages and links. They cannot establish that
+the source recorded every event or independently certify the export time.

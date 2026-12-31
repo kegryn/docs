@@ -1,0 +1,41 @@
+---
+title: "Providers"
+description: "Select supported providers and configure model references."
+---
+
+Kegryn supports bring-your-own-models (BYOM) through separate speech recognition, language model and speech synthesis bindings.
+
+## Supported roles
+
+| Provider identifier | STT | LLM | TTS |
+| --- | --- | --- | --- |
+| `anthropic` | No | Yes | No |
+| `assemblyai` | Yes | No | No |
+| `cartesia` | Yes | No | Yes |
+| `deepgram` | Yes | No | Yes |
+| `deepseek` | No | Yes | No |
+| `elevenlabs` | Yes | No | Yes |
+| `gemini` | No | Yes | No |
+| `groq` | No | Yes | No |
+| `openai` | Yes | Yes | Yes |
+| `rime` | No | No | Yes |
+
+The provider catalog describes available roles. A provider's external product catalog may include capabilities not exposed by Kegryn.
+
+## Find a model in the console
+
+1. Go to **Build → Model providers** and save a provider credential.
+2. Open **Verify models** or an agent’s **Configuration** page.
+3. Select a verified credential for each role. Start typing to filter suggestions, or enter an exact model ID directly.
+
+Suggestions depend on the provider, role, and account permissions. The list may be incomplete. For AssemblyAI and Cartesia, enter the ID manually. For speech synthesis, check the [voice selection format](/runtime/text-to-speech) before entering a custom ID.
+
+If a catalog is unavailable, you can still type a model ID. Kegryn checks both suggested and manually entered IDs when you verify or save. A provider outage may prevent verification.
+
+## Model bindings
+
+Each of the three required roles has a provider identifier, model selection and credential ID. Credentials must belong to the selected provider. Kegryn verifies credentials and model selections when saving agent configuration.
+
+Provider credentials are separate from Kegryn API credentials. Verification does not guarantee future provider availability, quota or model access.
+
+See [Agents](/concepts/agents) and [Authentication](/authentication).

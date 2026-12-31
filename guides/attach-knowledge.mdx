@@ -1,0 +1,51 @@
+---
+title: "Attach knowledge to an agent"
+description: "Upload a PDF once, check indexing, and let multiple voice agents search it during calls."
+---
+
+A collection belongs to your organization. You can attach it to several agents without uploading the PDF again or using more indexing allowance.
+
+Before you start, [connect a storage bucket](/infrastructure/storage-integrations), [configure a voice agent](/guides/configure-agent), and set up an [organization token](/authentication) with `knowledge:read` and `knowledge:write`.
+
+## Create a collection
+
+```bash
+curl --fail "$KEGRYN_API_ORIGIN/v1/knowledge" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{"name":"Returns and exchanges"}'
+```
+
+Set `KNOWLEDGE_ID` to the returned `data.id`. To reuse a collection, find it with `GET /v1/knowledge`.
+
+## Upload and check a PDF
+
+Send the PDF bytes as the request body and provide a source name in the query string. Replace `returns.pdf` with your local file.
+
+```bash
+curl --fail "$KEGRYN_API_ORIGIN/v1/knowledge/$KNOWLEDGE_ID/sources?name=returns.pdf" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN" \
+  --header "Content-Type: application/pdf" \
+  --data-binary @returns.pdf
+```
+
+Save `data.source_id`. HTTP `201` confirms the upload. Check `GET /v1/knowledge/{knowledge_id}/sources/{source_id}` until `data.status` is `ready`. If you see `quota_paused`, review your [indexing allowance](/tools/configuration#knowledge-fair-use-and-indexing-limits). Use `GET /v1/knowledge/{knowledge_id}/sources` to review all sources in the collection.
+
+## Attach and test
+
+Set `AGENT_ID` to your voice agent's UUID.
+
+```bash
+curl --include --request PUT \
+  "$KEGRYN_API_ORIGIN/v1/knowledge/$KNOWLEDGE_ID/agents/$AGENT_ID" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN"
+```
+
+Expect HTTP `204`. Start a new call and ask a question answered by the PDF. Kegryn makes `search_knowledge` available through the attachment. If your agent uses an [allowlist](/tools/authorization#how-kegryn-evaluates-a-request), include the `read` operation for `search_knowledge`.
+
+## Remove access
+
+Check `GET /v1/knowledge/{knowledge_id}/agents` before removing a shared source.
+
+- To detach one agent, send `DELETE /v1/knowledge/{knowledge_id}/agents/{agent_id}`. Other agents keep their attachments.
+- To remove the PDF from search for every attached agent, send `DELETE /v1/knowledge/{knowledge_id}/sources/{source_id}`.

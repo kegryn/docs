@@ -1,0 +1,89 @@
+---
+title: "Enable agent tools"
+description: "Enable call status or connect an approved HTTP read to a voice agent."
+---
+
+Use an existing voice agent and authenticate requests as described in [Authentication](/authentication). API paths are relative to your Kegryn API origin.
+
+## Enable call status
+
+Find `call_status` in the `data` array from `GET /v1/tools`. Copy its `id` and `latest_version`. Replace the example UUID below with that ID and send `POST /v1/agents/{agent_id}/tools` for your voice agent.
+
+```json
+{
+  "tool_id": "11111111-1111-4111-8111-111111111111",
+  "version": 1
+}
+```
+
+Check `GET /v1/agents/{agent_id}/tools` for an enabled `call_status` binding. If the binding already exists, use `PATCH /v1/agents/{agent_id}/tools/{tool_id}` with `{"enabled":true}`. Use the catalog UUID in the path.
+
+Start a new test call and ask the agent about the current call state. To disable access, send the same PATCH with `{"enabled":false}`. If an enabled binding still fails, check the [authorization decision](/tools/authorization#investigate-a-decision).
+
+## Connect an HTTP read
+
+This example looks up an institution by code. Substitute your public HTTPS endpoint and make sure it returns JSON that matches the output schema.
+
+### Approve the endpoint
+
+Ask an organization owner or admin to approve the exact `GET` URL `https://registry.example.com/api/institution` for your organization. Substitute your own endpoint. Verify the active approval with `GET /v1/tool-endpoints` using a token with `tool-endpoints:read`.
+
+### Register the tool
+
+Send `POST /v1/tools` with:
+
+```json
+{
+  "name": "get_institution_status",
+  "operation": "read",
+  "executor_type": "http",
+  "description": "Look up a licensed institution by its public registry code.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32,
+        "description": "The institution code from the public registry."
+      }
+    },
+    "required": ["code"],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "licensed": {
+        "type": "boolean",
+        "description": "Whether the institution has an active license."
+      }
+    },
+    "required": ["licensed"],
+    "additionalProperties": false
+  },
+  "configuration": {
+    "method": "GET",
+    "endpoint": "https://registry.example.com/api/institution"
+  }
+}
+```
+
+Save the tool UUID from `data.id`. The response's `data.latest_version` is `1`.
+
+### Bind and test
+
+Send `POST /v1/agents/{agent_id}/tools` with your tool UUID and the version to pin.
+
+```json
+{
+  "tool_id": "11111111-1111-4111-8111-111111111111",
+  "version": 1
+}
+```
+
+Check that the response reports `data.executable: true`. Start a new test call and ask the agent to look up code `ABC123`. If the call and invocation are authorized, Kegryn sends `GET /api/institution?code=ABC123` to your configured host. A successful endpoint response could be `{"licensed":true}`.
+
+To remove access to the destination, ask an owner or admin to revoke the approval. To remove access for one agent, delete that agent's binding instead.
+
+See [Tool configuration](/tools/configuration) and [Execution](/tools/execution) for versioning, authorization, and request limits.

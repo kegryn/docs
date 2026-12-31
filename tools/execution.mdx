@@ -1,0 +1,50 @@
+---
+title: "Execution"
+description: "Understand tool invocation results and failure boundaries."
+---
+
+During a call, the model can propose an operation from the tools available to its session. Kegryn validates the arguments, consumes a one-time grant, and returns the result to the model.
+
+## Results and failures
+
+A successful result represents the operation at execution time. Authorization denial, expiration, duplicate invocation, unavailable services and execution timeouts can prevent a result from being returned.
+
+The runtime rejects duplicate task execution and does not treat missing or expired authorization as permission to proceed.
+
+## Designing agent instructions
+
+Describe when the agent should use the tool and how it should communicate the result. For example, instruct an agent to check the current call state before making a claim about that state.
+
+Do not instruct the agent to invent a successful result when a tool fails. A model-generated statement is not evidence that an operation completed.
+
+## Custom HTTP reads
+
+The gateway sends a `GET` request to the fixed HTTPS endpoint on the pinned version. By default, validated arguments become query parameters. Strings use their decoded values. Other values use JSON in a single parameter. Keep sensitive information out of arguments that an upstream service could log.
+
+| Limit | Value |
+| --- | --- |
+| HTTP deadline | 1.5 seconds by default, up to 5 seconds with `timeout_ms` |
+| Encoded query | 4 KiB |
+| Response body | 16 KiB |
+| Custom read bindings per agent | 16 |
+
+The endpoint must resolve to public addresses and return a successful HTTP status with a JSON response that matches `output_schema`. The gateway blocks redirects and uses the fixed approved endpoint. External results are untrusted data. Ask your agent to use them as reference material.
+
+For [authenticated reads](/tools/configuration#authenticate-http-reads), the deadline includes any OAuth token exchange. Upstream HTTP 401 means authentication failed. HTTP 403 means the service denied access. Neither response produces a business result. HTTP write definitions can be registered and versioned in the catalog and report `executable: false`.
+
+### Map arguments to request parameters
+
+To send a required string `code` as a path segment and rename the query argument `region`, set the following version configuration. Approve the same encoded URL template. The segment `%7Bid%7D` represents `{id}`.
+
+```json
+{
+  "method": "GET",
+  "endpoint": "https://registry.example.com/institutions/%7Bid%7D",
+  "parameter_bindings": {
+    "code": { "in": "path", "name": "id" },
+    "region": { "in": "query", "name": "area" }
+  }
+}
+```
+
+With `code` set to `AB_1` and `region` set to `north`, the request targets `/institutions/AB_1?area=north`. Each path value must contain 1–256 ASCII letters, digits, underscores, hyphens or tildes. Unmapped arguments keep their original query names.

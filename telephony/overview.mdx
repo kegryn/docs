@@ -1,0 +1,34 @@
+---
+title: "Overview"
+description: "Choose browser calling or connect your SIP carrier to Kegryn."
+---
+
+For a browser call, use [WebRTC](/telephony/webrtc) with a microphone and an HTTPS page. You can skip carrier setup.
+
+For phone calls, bring your own carrier. SIP trunks define carrier connections and their SIP destinations, and phone numbers associate incoming traffic with agents.
+
+Inbound agent routing and outbound call origination are separate workflows. Call state and runtime session state are also distinct.
+
+<CardGroup cols={2}>
+  <Card title="SIP trunks" icon="phone" href="/telephony/trunks">
+    Configure your carrier connection.
+  </Card>
+  <Card title="Trunk routing" icon="server" href="/telephony/endpoints">
+    Configure carrier destinations.
+  </Card>
+  <Card title="Trunk authentication" icon="key" href="/telephony/authentication">
+    Authenticate SIP traffic.
+  </Card>
+  <Card title="Phone numbers" icon="hashtag" href="/telephony/phone-numbers">
+    Register numbers and bind agents.
+  </Card>
+  <Card title="Inbound calls" icon="phone" href="/telephony/inbound-calls">
+    Route incoming calls to agents.
+  </Card>
+  <Card title="Outbound calls" icon="phone" href="/telephony/outbound-calls">
+    Originate calls through your carrier.
+  </Card>
+  <Card title="Browser calling" icon="network-wired" href="/telephony/webrtc">
+    Connect a microphone to a voice agent with WebRTC.
+  </Card>
+</CardGroup>

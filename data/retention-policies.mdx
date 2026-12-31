@@ -1,0 +1,29 @@
+---
+title: "Retention policies"
+description: "Set the audit visibility window and control recording cleanup."
+---
+
+## Audit events
+
+Audit history starts on Core. Shield customers can request a paid 90-day or 180-day window. This extension applies only to audit events.
+
+Your [plan](/resources/usage-and-limits#plan-entitlements) sets the maximum audit window. To shorten it, send `PUT /v1/retention-policies/audit_events` with a whole number of days within your plan limit. This example sets a three-day window on Core.
+
+```json
+{
+  "enabled": true,
+  "retention_days": 3
+}
+```
+
+Use `GET /v1/retention-policies` to review your settings. Organization tokens need `retention:read` to list policies and `retention:write` to change them. Delete the override with `DELETE /v1/retention-policies/audit_events` to use your plan window again.
+
+The window controls which events you can list, export, and stream. Shortening it can discard pending deliveries. It does not delete stored audit events or copies you already sent to your collector.
+
+## Recordings
+
+An enabled recording retention policy makes completed recordings eligible for deletion after the configured period, measured from creation time. Cleanup runs asynchronously and depends on access to your storage bucket.
+
+Disabling the policy stops future cleanup under that policy. Coordinate your recording retention period with your storage provider’s object lifecycle and backup settings.
+
+See [Storage integrations](/infrastructure/storage-integrations) and [Recordings](/data/recordings).

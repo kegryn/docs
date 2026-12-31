@@ -1,0 +1,56 @@
+---
+title: "Error handling"
+description: "Interpret API errors and retry requests safely."
+---
+
+## Response format
+
+Use the HTTP status and `error.code` to decide how to handle a failure. The human-readable `message` can change. For example, a request with `?limit=101` can return HTTP 400.
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "limit must be between 1 and 100",
+    "details": [
+      { "location": "query", "field": "limit", "code": "out_of_range" }
+    ]
+  }
+}
+```
+
+### Validation details
+
+When present, `error.details` lists validation problems. Each entry identifies the `location` (`body`, `query`, `path`, or `header`) and a reason such as `required`, `invalid_type`, or `out_of_range`. A problem can apply to the whole body, so `field` is optional. Fix the reported issue and submit the corrected request. The API can stop at the first error.
+
+Handle missing details and unfamiliar codes by falling back to the HTTP status.
+
+### Request correlation
+
+Save the `X-Request-ID` response header alongside the HTTP status and error code. Include it when contacting support. Each attempt gets its own identifier, even when Kegryn replays a previous result. Keep the original `Idempotency-Key` when retrying the same operation on endpoints that support it.
+
+## Common errors
+
+| HTTP status | Code | Handling |
+| --- | --- | --- |
+| 400 | BAD_REQUEST | Correct the request fields or format. |
+| 401 | UNAUTHORIZED | Check authentication and credential validity. |
+| 403 | FORBIDDEN | Check permissions, network policies and entitlements. |
+| 404 | NOT_FOUND | Check the resource ID and accessibility. |
+| 409 | CONFLICT | Retrieve current resource state and resolve the conflict. |
+| 413 | PAYLOAD_TOO_LARGE | Reduce the request body size. |
+| 429 | TOO_MANY_REQUESTS | Respect Retry-After when present and reduce request frequency. |
+| 500 | INTERNAL_ERROR | Investigate and retry only when safe. |
+| 502 | BAD_GATEWAY | Check the upstream service before retrying. |
+| 503 | SERVICE_UNAVAILABLE | Check dependency availability and use bounded backoff when safe. |
+
+Not every operation returns every listed status. Handle unexpected non-JSON responses and network failures separately.
+
+## Safe retries
+
+Use bounded exponential backoff with jitter for transient failures on safe operations. A timeout does not establish that a write failed. Before retrying creation or call origination, reconcile resource state to avoid duplicates.
+
+Do not retry unchanged validation or permission failures. Record sanitized diagnostic information without logging credentials or sensitive payloads.
+
+See [Troubleshooting](/resources/troubleshooting).

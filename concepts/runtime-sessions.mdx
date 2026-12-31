@@ -1,0 +1,32 @@
+---
+title: "Runtime sessions"
+description: "Understand voice processing execution and its lifecycle."
+---
+
+A runtime session represents an execution of an agent associated with a call. It has a distinct session identifier and references both the agent and the call.
+
+A call describes telephony state. A runtime session describes voice processing state. An answered call does not by itself establish that voice processing is active.
+
+## Check a session
+
+If you have a runtime session ID, use `GET /v1/sessions/{session_id}` with an organization token with `calls:read`. Check `data.call_id` and `data.agent_id` before using `data.generation` to [record verification or consent](/tools/authorization#require-verification-or-consent). A call ID cannot substitute for a session ID.
+
+## Session states
+
+| State | Meaning |
+| --- | --- |
+| `pending` | Execution is awaiting startup. |
+| `starting` | Execution startup is in progress. |
+| `active` | Execution has started. |
+| `stopping` | Execution shutdown is in progress. |
+| `completed` | Execution has ended. |
+| `failed` | Execution failed. |
+| `cancelled` | Execution was cancelled. |
+
+Completed, failed and cancelled are terminal states. Startup and shutdown can be asynchronous.
+
+## Configuration
+
+A session uses agent instructions and model configuration associated with its execution. Changes to an agent should not be assumed to apply to an existing session.
+
+See [Agents](/concepts/agents) and [Calls](/concepts/calls).
