@@ -154,7 +154,8 @@
   },
   "logo": {
     "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "dark": "/logo/dark.svg",
+    "href": "https://docs.kegryn.com"
   },
   "navbar": {
     "links": [
@@ -183,16 +184,14 @@
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/kegryn"
+      "github": "https://github.com/kegryn",
+      "linkedin": "https://www.linkedin.com/company/kegryn"
     }
   },
   "background": {
     "color": {
       "dark": "#09090B"
     }
-  },
-  "fonts": {
-    "family": "Instrument Sans"
   },
   "description": "Developer documentation for Kegryn. Carrier-grade runtime & zero-trust identity for deploying autonomous voice agents.",
   "seo": {
@@ -202,5 +201,8 @@
       "og:type": "website",
       "twitter:card": "summary_large_image"
     }
+  },
+  "fonts": {
+    "family": "Instrument Sans"
   }
 }
