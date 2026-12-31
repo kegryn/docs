@@ -192,9 +192,6 @@
       "dark": "#09090B"
     }
   },
-  "fonts": {
-    "family": "Instrument Sans"
-  },
   "description": "Developer documentation for Kegryn. Carrier-grade runtime & zero-trust identity for deploying autonomous voice agents.",
   "seo": {
     "indexing": "navigable",
