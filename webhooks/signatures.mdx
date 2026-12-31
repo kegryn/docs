@@ -1,6 +1,6 @@
 ---
 title: "Signature verification"
-description: "Verify webhook authenticity using the raw request body."
+description: "Verify Kegryn webhook requests by computing an HMAC-SHA256 signature over the timestamp and raw request body, then comparing it to X-Kegryn-Signature."
 ---
 
 Kegryn signs HTTPS webhook requests using HMAC-SHA256.
