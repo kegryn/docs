@@ -1,6 +1,6 @@
 ---
 title: "Trunk routing"
-description: "Configure SIP destinations and inspect trunk health."
+description: "Set the SIP destination host, port and transport for a trunk, learn how Kegryn probes trunk health with SIP OPTIONS, and add fallback trunks for calls."
 ---
 
 Each trunk has one SIP destination. Set `host`, `port` and `transport` when you create the trunk. Port defaults to 5060 for UDP and TCP and 5061 for TLS on creation. When changing transport on an existing trunk, set the port too if your carrier requires a different one.
