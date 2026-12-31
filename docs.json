@@ -42,7 +42,8 @@
             "pages": [
               "index",
               "quickstart",
-              "authentication"
+              "authentication",
+              "organizations"
             ]
           },
           {

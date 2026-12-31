@@ -1,0 +1,42 @@
+---
+title: "Organizations and teammates"
+description: "Create a Kegryn organization in the console, invite teammates and accept an invitation to join a team."
+"og:type": "article"
+"og:site_name": "Kegryn Documentation"
+---
+
+An organization keeps your voice agents, calls, team and billing together. You manage organizations and teammates in the Kegryn console. The public API doesn't support these operations with an [organization token](/authentication).
+
+## Create an organization
+
+When you first sign in to the console without an organization, Kegryn asks you to create one.
+
+1. Enter an **Organization name**.
+2. Optionally, enter a **Contact email**. Leave it blank to use your verified email.
+3. Select **Create organization**.
+
+You become the organization's owner. Select **Continue to setup** to make your first call, or **Invite teammates** to open the invitations page.
+
+## Invite teammates
+
+Only organization owners and admins can see **Settings → Members** and **Settings → Invitations**.
+
+1. Go to **Settings → Invitations**.
+2. Enter the teammate's **Email address** and choose a **Role**: **Member** or **Admin**.
+3. Select **Send invitation**. Kegryn emails the teammate an invitation link.
+
+Each invitation expires seven days after you send it. You can't send a second pending invitation to the same email address. The **Pending invitations** table shows each invitation's email, role and expiry. Select **Revoke** to stop an invitation link from working.
+
+Kegryn checks your plan's seat limit when you send an invitation and again when your teammate accepts it. A pending invitation doesn't reserve a seat.
+
+## Manage members
+
+Go to **Settings → Members** to see each member's role and status. Select **Make admin** or **Make member** to change a member's role, or **Remove** to remove them from the organization. You can't change your own membership or the owner's.
+
+## Accept an invitation
+
+1. Open the invitation link from your email.
+2. Sign in, or create an account, with the email address the invitation was sent to. Kegryn requires a verified email that matches the invitation.
+3. Select **Accept invitation**.
+
+If you're signed in with a different account, select **Use another account**. If the link is invalid or expired, ask an owner or admin of the organization for a new invitation.
