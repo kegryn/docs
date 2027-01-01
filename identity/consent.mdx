@@ -1,0 +1,37 @@
+---
+title: "Consent and withdrawal"
+description: "Collect permission for specific operations and withdraw access during a call."
+---
+
+After [verifying the caller](/identity/caller-verification), ask which actions they approve. If a caller asks to hear a balance, keep the approval limited to that read. A later request to change the account requires its own authorization.
+
+## Limit consent to specific operations
+
+Set `consent` to `false` to withhold session-wide consent. Include only the operations the caller approved in `consent_scopes`. For example, if your assertion expires at Unix second `1800000300`, these claims let consent for a write expire before consent for a read.
+
+```json
+{
+  "consent": false,
+  "consent_scopes": [
+    { "scope": "accounts:read", "exp": 1800000300 },
+    { "scope": "accounts:write", "exp": 1800000060 }
+  ],
+  "delegations": ["accounts:read"]
+}
+```
+
+Use live Unix timestamps in seconds. Each expiry must be in the future and no later than the assertion's `exp`. Supply up to 32 unique, exact operations. Kegryn rejects wildcards and rejects session-wide consent combined with nonempty scopes. For delegated access, every delegation needs a matching consent scope or session-wide consent. In the example, the agent can request delegated reads only. Consent alone never grants permission.
+
+On the call identity response, `consent` describes session-wide consent. Read `consent_scopes` for active individual approvals. Kegryn rechecks the operation at issuance and execution. A missing or expired approval can return `consent_required`. To test this in a simulation, set `consent` to `false` and supply `signals.consent_scopes`.
+
+### Withdraw consent or clear identity
+
+Submit a replacement assertion with the current revision. Remove the withdrawn scope and its matching delegation. Keep all remaining scopes and their original expiry times. Each update retires outstanding grants. The audit history records the previous and replacement lists.
+
+To keep the caller verified while withdrawing consent, sign a new assertion with `consent: false` and omit `consent_scopes`, `delegations`, and `transfer_target`. To clear both facts, use `PUT /v1/authorization-sessions/{session_id}/attestation` with `authorization-attestations:write`. Supply the current `generation` and `expected_revision`, set both `caller_verified` and `consent` to `false`, and set `ttl_seconds` to 1. The change takes effect immediately.
+
+Require `caller_verified` and `consent_required` in policies for protected operations. A signed identity does not grant access to customer records on its own. Your upstream service must still enforce resource ownership.
+
+After withdrawal, read `GET /v1/calls/{call_id}/identity` again. Check the revision and confirm the withdrawn scope is absent. If you cleared the identity, verify that both `caller_verified` and `consent` are false. Withdrawal cannot undo a completed action.
+
+See [delegated authority](/identity/delegation) for operations that require both consent and permission to act for the caller.

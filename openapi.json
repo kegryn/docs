@@ -14828,7 +14828,7 @@
         "tags": [
           "Session identity"
         ],
-        "description": "Requires `authorization-attestations:write`. See [caller verification](/tools/authorization#verify-a-caller-with-a-signed-assertion)."
+        "description": "Requires `authorization-attestations:write`. See [caller verification](/identity/caller-verification)."
       }
     },
     "/v1/authorization-sessions/{session_id}/identity": {
@@ -14988,7 +14988,7 @@
           "Session identity"
         ],
         "summary": "Verify a signed caller assertion",
-        "description": "Requires `session-identity:write`. See [caller verification](/tools/authorization#verify-a-caller-with-a-signed-assertion)."
+        "description": "Requires `session-identity:write`. See [caller verification](/identity/caller-verification)."
       }
     },
     "/v1/calls/{call_id}/identity": {
@@ -15123,7 +15123,7 @@
           "Session identity"
         ],
         "summary": "Read live caller verification and session coordinates",
-        "description": "Requires `session-identity:read`. See [caller verification](/tools/authorization#verify-a-caller-with-a-signed-assertion)."
+        "description": "Requires `session-identity:read`. See [caller verification](/identity/caller-verification)."
       }
     },
     "/v1/authorization-decisions": {
@@ -15266,7 +15266,7 @@
           }
         ],
         "summary": "List authorization decisions",
-        "description": "Requires `authorization-decisions:read`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-decisions:read`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-policies": {
@@ -15409,7 +15409,7 @@
           }
         ],
         "summary": "List authorization policies",
-        "description": "Requires `authorization-policies:read`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:read`. See [delegated authority](/identity/delegation)."
       },
       "post": {
         "operationId": "createAuthorizationPolicy",
@@ -15556,7 +15556,7 @@
           "Authorization policies"
         ],
         "summary": "Create authorization policy",
-        "description": "Requires `authorization-policies:write`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:write`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-policies/simulate": {
@@ -15690,7 +15690,7 @@
         "tags": [
           "Authorization policies"
         ],
-        "description": "Requires `authorization-policies:write`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:write`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-policies/{policy_id}": {
@@ -15850,7 +15850,7 @@
           }
         ],
         "summary": "Publish authorization policy",
-        "description": "Requires `authorization-policies:write`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:write`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-policies/{policy_id}/versions": {
@@ -16002,7 +16002,7 @@
           }
         ],
         "summary": "List authorization versions",
-        "description": "Requires `authorization-policies:read`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:read`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-policies/{policy_id}/versions/{version}": {
@@ -16153,7 +16153,7 @@
           }
         ],
         "summary": "Archive authorization policy",
-        "description": "Requires `authorization-policies:write`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:write`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-sessions/{session_id}/permissions": {
@@ -16288,7 +16288,7 @@
             }
           }
         ],
-        "description": "Requires `authorization-policies:read`. See [delegated authority](/tools/authorization#delegate-a-tool-operation)."
+        "description": "Requires `authorization-policies:read`. See [delegated authority](/identity/delegation)."
       }
     },
     "/v1/authorization-sessions/{session_id}/transfer": {
@@ -16448,7 +16448,7 @@
         "tags": [
           "Authorization policies"
         ],
-        "description": "Requires `session-transfers:write`. See [transfer authorization](/tools/authorization#authorize-a-call-transfer)."
+        "description": "Requires `session-transfers:write`. See [transfer authorization](/identity/transfers)."
       }
     },
     "/v1/carriers/providers": {

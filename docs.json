@@ -92,6 +92,16 @@
             ]
           },
           {
+            "group": "Identity and consent",
+            "pages": [
+              "identity/overview",
+              "identity/caller-verification",
+              "identity/consent",
+              "identity/delegation",
+              "identity/transfers"
+            ]
+          },
+          {
             "group": "Tools",
             "pages": [
               "tools/overview",
@@ -153,6 +163,7 @@
             "pages": [
               "resources/usage-and-limits",
               "resources/error-handling",
+              "resources/monitoring",
               "resources/troubleshooting"
             ]
           }

@@ -1,0 +1,28 @@
+---
+title: "Call-bound identity"
+description: "Choose when to require caller verification, consent and delegated authority for a voice agent."
+---
+
+A caller can ask for opening hours without signing in. Reading their account balance requires a different decision. Your backend authenticates the person, your policies specify the evidence the agent needs, and your account service checks which records that person may access.
+
+## Choose the authority for each operation
+
+| Request | Recommended configuration |
+| --- | --- |
+| “When do you open?” | Allow the agent to read public information under its own authority. Keep customer data out of the response. |
+| “What is my balance?” | Verify the caller and require a delegated read with consent for that operation. Resolve the account from trusted identity evidence. |
+| “Transfer me to support.” | Authorize the [transfer destination](/identity/transfers) before routing. |
+
+## Follow a protected read
+
+Before the call, [bind the tool](/guides/enable-agent-tools) and configure its [authorization policy](/tools/authorization).
+
+1. [Verify the caller](/identity/caller-verification) against the current call and session. Keep authentication in your trusted application.
+2. [Record consent](/identity/consent) for the requested read. Include the matching [delegation](/identity/delegation) in the same signed assertion.
+3. Check the [authorization decision](/tools/authorization#investigate-a-decision) and the tool result separately. An allowed operation can still fail at your endpoint.
+
+## How single-use grants work
+
+Kegryn issues a short-lived grant for one invocation. It binds the call, session, agent, operation and arguments. Kegryn checks the request again before execution and consumes the grant once. Your application does not need to store or forward grants.
+
+If the session generation changes, read the new identity state and authenticate again. If the caller withdraws consent, update the current revision immediately. Never reuse an assertion from an earlier call.

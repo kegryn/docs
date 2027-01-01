@@ -82,7 +82,7 @@ Use a separate organization credential for each upstream identity. Your Kegryn b
 | `bearer` | `token` | Sends an Authorization bearer token. |
 | `api_key` | `value` | Set `configuration.header` to a custom header such as `X-API-Key` or `X-Registry-Token`. Query keys are unsupported. |
 | `basic` | `username`, `password` | Sends HTTP Basic credentials over HTTPS. |
-| `oauth2_token_exchange` | `client_id`, `client_secret` | [Exchange a caller access token](/tools/authorization#exchange-a-caller-access-token) using RFC 8693. Set one allowed resource origin, `configuration.token_url`, `audience` and nonempty `scopes`. Approve both endpoints. |
+| `oauth2_token_exchange` | `client_id`, `client_secret` | [Exchange a caller access token](/identity/delegation#exchange-a-caller-access-token) using RFC 8693. Set one allowed resource origin, `configuration.token_url`, `audience` and nonempty `scopes`. Approve both endpoints. |
 | `oauth2` | `client_id`, `client_secret` | Uses the OAuth 2.0 client credentials grant. Set `configuration.token_url` and optionally `scopes` and `audience` inside `configuration`. The issuer must accept HTTP Basic client authentication and return a bearer token. Kegryn caches tokens with a known lifetime per credential revision. |
 | `mtls` | `certificate`, `private_key` | Supply a matching PEM certificate chain and private key. The server must use a publicly trusted certificate. |
 | `hmac_sha256` | `value` | Use a random signing key of at least 32 bytes. |

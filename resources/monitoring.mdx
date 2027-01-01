@@ -1,0 +1,33 @@
+---
+title: "Monitor and recover a call"
+description: "Trace a call across webhooks, runtime sessions and tool decisions, then decide when it is safe to retry."
+---
+
+Start with the call ID returned by Kegryn or the `data.call_id` in a [verified webhook](/webhooks/signatures). Record the event ID and UTC timestamp. Use the same organization for every lookup.
+
+## Check the current state
+
+A webhook describes a point in time. If two events arrive out of order, retrieve the call before taking action. With a [backend token](/authentication) scoped to `calls:read`, set `CALL_ID` to the call UUID and run this request.
+
+```bash
+curl --include "$KEGRYN_API_ORIGIN/v1/calls/$CALL_ID" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN"
+```
+
+Check `data.state`. Keep the `X-Request-ID` response header for support. Avoid logging the full response.
+
+| Symptom | Next check |
+| --- | --- |
+| No inbound call appears | Check the carrier destination, [number association](/telephony/reconciliation) and [trunk authentication](/telephony/authentication). |
+| The call connects but the agent is silent | If you have a session ID, check [session state](/concepts/runtime-sessions#check-a-session), the call ID and the agent ID. Check microphone and playback permissions for [browser calls](/telephony/webrtc). |
+| The agent speaks but a tool fails | Find the [authorization decision](/tools/authorization#investigate-a-decision). If it allowed execution, check the [endpoint response](/tools/execution) before retrying. |
+| A recording is missing after hangup | Check [recording status](/data/recordings) separately. A completed call can still have a recording in progress. |
+
+## Recover without duplicating work
+
+- **Call creation timed out.** Check your received events and `GET /v1/calls` for a matching call before placing another. If the operation supports idempotency, keep its original key and request body for a retry.
+- **Webhook arrived twice.** Use the event `id` to recognize a completed delivery. Acknowledge it without repeating the action. Separate events can share a call ID.
+- **Session restarted.** Fetch the current [caller identity](/identity/caller-verification#bind-the-identity-to-the-call). Verify the new generation before resuming a protected operation.
+- **Carrier credentials stopped working.** Check the [latest account event](/telephony/reconciliation#investigate-a-change) and restore access at the provider. Avoid recreating a trunk to fix a permissions issue.
+
+If the outcome remains uncertain, [collect sanitized diagnostics](/resources/troubleshooting#request-support) before attempting another billable call.

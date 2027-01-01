@@ -1,0 +1,75 @@
+---
+title: "Delegate an operation"
+description: "Let an agent act on a verified caller’s behalf for a specific tool operation."
+---
+
+By default, an agent acts under its own authority. For a customer-specific read, set `conditions.authority` to `delegated` on an allow policy. This requires current signed caller evidence, consent, and an exact tool and operation in the caller's delegation. An autonomous allow for the same operation cannot bypass that requirement. Explicit denials still take precedence.
+
+For example, use these fields in a policy for the `account_balance` tool.
+
+```json
+{
+  "conditions": {
+    "authority": "delegated",
+    "authentication_method": "mfa",
+    "max_auth_age_seconds": 120,
+    "direction": "any",
+    "call_state": "active",
+    "caller_verified": true,
+    "consent_required": true
+  },
+  "permissions": [
+    { "tool": "account_balance", "operation": "read", "effect": "allow" }
+  ],
+  "limits": { "ttl_seconds": 5 }
+}
+```
+
+Use the exact authentication method your issuer reports. Omit `authentication_method` to accept any signed method. The maximum authentication age is 1–900 seconds and defaults to 300. Freshness uses `auth_time`, so reissuing an assertion cannot extend an old login.
+
+In your backend, confirm that the caller can perform the operation and consents to it. Add the following claims to the [signed session assertion](/identity/caller-verification#bind-the-identity-to-the-call).
+
+```json
+{
+  "consent": false,
+  "consent_scopes": [{ "scope": "account_balance:read", "exp": 1800000060 }],
+  "authentication_method": "mfa",
+  "delegations": ["account_balance:read"]
+}
+```
+
+Replace the example expiry with a future Unix timestamp no later than the assertion expiry. Include at most 32 distinct `tool_name:operation` entries. Wildcards are invalid. Each new assertion replaces the full list. Omit the list to withdraw delegated authority. To withdraw all consent, also set `consent` to `false` and remove `consent_scopes`.
+
+Delegation cannot enable an unbound tool, authorize an unapproved endpoint, or grant access to another customer's records. Your service must enforce account ownership. Kegryn does not forward the caller's assertion or exchange it for a provider access token.
+
+## Exchange a caller access token
+
+Use `oauth2_token_exchange` for a delegated HTTP read when your authorization server supports [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693). Your backend must verify that the subject access token belongs to the authenticated caller. Use a short-lived token intended for the exchange server. Never send a refresh token, ID token or Kegryn API key as the subject token.
+
+1. [Create a tool credential](/tools/configuration#authenticate-http-reads) with one allowed resource origin, an exact token URL, a resource audience and the minimum downstream scopes. Your authorization server must accept HTTP Basic client authentication. Approve the token POST and the resource GET for the same credential.
+2. Configure delegated authority and obtain consent for the tool operation. Add the following claim to your signed session assertion alongside the matching `delegations` entry. Compute `subject_token_sha256` as the unpadded base64url SHA-256 digest of the exact access token bytes.
+
+   ```json
+   {
+     "exchange": {
+       "credential_id": "09de1250-073c-4af0-9bd6-78c1743e5267",
+       "scope": "accounts:read",
+       "subject_token_sha256": "<digest>"
+     }
+   }
+   ```
+
+3. Send the token separately from your trusted backend to `PUT /v1/authorization-sessions/{session_id}/identity`. Include `id_token` separately if you require OIDC.
+
+   ```json
+   {
+     "assertion": "<signed-session-assertion>",
+     "subject_token": "<caller-access-token>"
+   }
+   ```
+
+Kegryn encrypts the subject token and binds it to one credential and one operation per identity revision. A replacement assertion replaces the entire exchange binding. Omit both the claim and token to withdraw it. Clearing identity or approving a transfer also clears the binding. Never put either token in tool inputs.
+
+For each eligible invocation Kegryn requests a new bearer access token with the credential's audience and scopes. The provider must return `issued_token_type` equal to `urn:ietf:params:oauth:token-type:access_token` and a positive `expires_in`. If it returns `scope`, the scopes must match the request. Kegryn checks the exchange binding before granting execution. Before releasing the bearer token, Kegryn rechecks the current policy, plan, session, tool binding and endpoint approvals. It never caches the exchanged token or falls back to client credentials. Your resource server must still check record ownership.
+
+If Kegryn returns `authentication_required`, [complete the challenge](/identity/caller-verification#handle-a-step-up-challenge) before trying again. [Withdraw delegation](/identity/consent#withdraw-consent-or-clear-identity) when the caller changes their mind.
