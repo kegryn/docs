@@ -36,6 +36,12 @@ See [Trunk routing](/telephony/endpoints) and [Trunk authentication](/telephony/
 
 The trunk configuration accepts PCMU, PCMA, G722, OPUS and G729 codec identifiers. Acceptance of a codec setting does not guarantee voice runtime compatibility. The current inbound agent route requires PCMU (G.711 mu-law).
 
+## Delete a trunk
+
+Use `DELETE /v1/trunks/{trunk_id}` to permanently delete a trunk. Kegryn also removes the trunk's inbound source IPs and digest credentials. If any phone number is still assigned to the trunk, the API returns `409 Conflict`. Reassign or remove those phone numbers first.
+
+Calls that used the trunk stay in your call history without a trunk reference. To keep the trunk and its settings, set its `status` to `disabled` with `PATCH /v1/trunks/{trunk_id}` instead.
+
 ## Delete a carrier
 
-Use `DELETE /v1/carriers/{carrier_id}` to delete a carrier with no trunks. If any trunk still references the carrier, including a disabled trunk, the API returns `409 Conflict`. Disabling a trunk keeps its association and call history.
+Use `DELETE /v1/carriers/{carrier_id}` to delete a carrier with no trunks. If any trunk still references the carrier, including a disabled trunk, the API returns `409 Conflict`. Delete the carrier's trunks first.
