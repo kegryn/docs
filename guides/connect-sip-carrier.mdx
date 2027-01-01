@@ -1,51 +1,46 @@
 ---
 title: "Connect a SIP carrier"
-description: "Create a carrier and SIP trunk in Kegryn, configure trunk authentication with your carrier's settings, and validate the connection before taking calls."
+description: "Choose a provider, connect your account and prepare an inbound trunk for your first call."
 ---
 
-All API paths below are relative to your configured API origin. Authenticate management requests as described in [Authentication](/authentication). Examples require your own resource IDs and integration settings.
+With bring your own carrier (BYOC), you keep your numbers and pay your carrier directly. Kegryn uses the permissions you grant to verify your account and configure supported resources.
 
-## Prerequisites
+## Choose your connection
 
-Obtain your carrier's SIP destination, transport, authentication settings and authorized source networks. Use [developer API authentication](/authentication) for the following management requests.
+| Provider | Trunk setup | Number routing |
+| --- | --- | --- |
+| [Twilio](/telephony/carriers/twilio) | Provision a SIP trunk | Select numbers to associate |
+| [Telnyx](/telephony/carriers/telnyx) | Provision a SIP connection | Select numbers to associate |
+| [Plivo](/telephony/carriers/plivo) | Provision directional ZenTrunks | Select numbers for the inbound trunk |
+| [Vonage](/telephony/carriers/vonage) | Supply an existing SIP host | Configure manually in Vonage |
+| [Custom SIP](/telephony/carriers/custom) | Enter your SIP settings | Configure manually at your carrier |
 
-## Steps
+For [custom SIP](/telephony/carriers/custom), skip the provider API flow below.
 
-<Steps>
-  <Step title="Create a carrier">
-    Send `POST /v1/carriers` with a name for your carrier account.
+## Connect from your backend
 
-    ```json
-    {
-      "name": "My carrier"
-    }
-    ```
+Use a [Kegryn organization token](/authentication) with `carriers:read` for the catalog and `carriers:write` for connection. Keep carrier credentials in your backend secret store. Never send them to a browser or voice agent.
 
-    Save the returned carrier ID.
-  </Step>
-  <Step title="Create a trunk">
-    Send `POST /v1/trunks` with the carrier ID and a trunk configuration. This example starts with outbound routing only.
+1. Call `GET /v1/carriers/providers`. Find your provider in `data.providers` and review its credential fields and capabilities.
+2. Choose the request body from the provider guide above. Set `direction` explicitly. Choose `inbound` to receive calls, `outbound` to place them or `bidirectional` for both.
+3. Send `POST /v1/carriers/connect`. This can create resources in your carrier account. Supply a unique `Idempotency-Key` and reuse it only when retrying the same request.
 
-    ```json
-    {
-      "carrier_id": "YOUR_CARRIER_UUID",
-      "name": "Production",
-      "host": "sip.example.com",
-      "port": 5060,
-      "transport": "udp",
-      "direction": "outbound",
-      "codecs": ["PCMU"]
-    }
-    ```
+For example, have your secret manager render the JSON body to standard input for this command. Set `REQUEST_ID` to a new UUID before the first attempt.
 
-    Save the returned trunk ID.
-  </Step>
-  <Step title="Configure authentication">
-    Use PUT /v1/trunks/{trunk_id}/outbound-auth if your carrier requires digest credentials. Supply the carrier's method, username, realm and secret. For inbound service, configure inbound authentication separately and enable inbound traffic on an inbound or bidirectional trunk.
-  </Step>
-  <Step title="Validate">
-    Send POST /v1/trunks/{trunk_id}/validate and inspect trunk health. Resolve configuration errors before placing a test call.
-  </Step>
-</Steps>
+```bash
+curl --fail-with-body "$KEGRYN_API_ORIGIN/v1/carriers/connect" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN" \
+  --header "Idempotency-Key: $REQUEST_ID" \
+  --header "Content-Type: application/json" \
+  --data-binary @-
+```
 
-See [Trunk authentication](/telephony/authentication) and [Trunk routing](/telephony/endpoints). Validation does not guarantee carrier acceptance of a call.
+On `201 Created`, save `data.carrier.id` and `data.trunk_id`. Connection does not import any numbers. If a request times out, check existing trunks before attempting a new connection.
+
+## Prepare the trunk
+
+For inbound or bidirectional provisioning, omit `inbound_endpoints` to use Kegryn's SIP edge, `sip:sip.kegryn.com:5061;transport=tls`. Only that endpoint is accepted. For outbound-only trunks, omit the field entirely.
+
+Configure [trunk authentication](/telephony/authentication) before enabling inbound traffic. Then [receive your first call](/guides/receive-first-call) or [place an outbound call](/guides/make-outbound-call). A successful account check alone cannot verify live SIP signaling or audio.
+
+Before disconnecting, review [number routing](/telephony/reconciliation) and [trunk deletion](/telephony/trunks#delete-a-trunk). Keep provider access available until cleanup finishes.

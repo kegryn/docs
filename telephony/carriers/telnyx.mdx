@@ -1,0 +1,26 @@
+---
+title: "Telnyx"
+description: "Connect your Telnyx account to Kegryn for inbound SIP calls."
+---
+
+Create a Telnyx API key with access to your account, SIP connections and phone numbers. Use a test number that is free to move.
+
+## Connect your account
+
+Replace the placeholders on your backend and send this body to [`POST /v1/carriers/connect`](/guides/connect-sip-carrier#connect-from-your-backend).
+
+```json
+{
+  "provider": "telnyx",
+  "direction": "inbound",
+  "credentials": {
+    "api_key": "YOUR_API_KEY"
+  }
+}
+```
+
+## Route your calls
+
+Kegryn provisions a SIP connection. Check its destination in Telnyx before importing a number. If a number belongs to a different connection, Kegryn leaves that assignment intact.
+
+Use the returned `data.trunk_id` to [configure authentication](/telephony/authentication) and [select a number](/telephony/phone-numbers#discover-numbers).

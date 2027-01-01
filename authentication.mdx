@@ -24,11 +24,16 @@ Give each integration only the scopes it needs. Read and write scopes are separa
 
 | Resource | Read | Write |
 | --- | --- | --- |
+| [Carriers](/guides/connect-sip-carrier) | `carriers:read` | `carriers:write` |
+| [SIP trunks](/telephony/trunks) | `trunks:read` | `trunks:write` |
+| [Phone numbers](/telephony/phone-numbers) | `numbers:read` | `numbers:write` |
+| Calls | `calls:read` | `calls:write` |
+| Browser sessions | `webrtc:read` | `webrtc:write` |
 | Voice agents and tool bindings | `voice-agents:read` | `voice-agents:write` |
-| [Session identity](/tools/authorization#verify-a-caller-with-a-signed-assertion) | `session-identity:read` | `session-identity:write` |
-| [Authorization policies](/tools/authorization#delegate-a-tool-operation) | `authorization-policies:read` | `authorization-policies:write` |
+| [Session identity](/identity/caller-verification) | `session-identity:read` | `session-identity:write` |
+| [Authorization policies](/identity/delegation) | `authorization-policies:read` | `authorization-policies:write` |
 | Authorization decisions | `authorization-decisions:read` | — |
-| [Session transfers](/tools/authorization#authorize-a-call-transfer) | — | `session-transfers:write` |
+| [Session transfers](/identity/transfers) | — | `session-transfers:write` |
 | Session attestations | — | `authorization-attestations:write` |
 | Tool catalog | `tools:read` | `tools:write` |
 | [Tool credentials](/tools/configuration#authenticate-http-reads) | `tool-credentials:read` | `tool-credentials:write` |

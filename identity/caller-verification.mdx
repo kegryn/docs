@@ -1,0 +1,85 @@
+---
+title: "Verify a caller"
+description: "Bind a signed assertion or OpenID Connect login to one active call and handle verification challenges."
+---
+
+Use this flow when your backend has authenticated a caller and can associate that person with a specific SIP or WebRTC call. Never infer account ownership from a calling number, a SIP header, or a statement made to the agent.
+
+## Set up the issuer
+
+Ask an organization owner or admin to register your HTTPS issuer identifier and the raw 32-byte Ed25519 public key encoded as unpadded base64url. Keep the private key in your backend. Use the returned key ID as `kid`. Each organization supports one current issuer and key. Replacing or disabling it invalidates existing signed evidence.
+
+Once you configure an issuer, unsigned attestations can only clear verification and consent. Disabling the issuer keeps that restriction in place. Calls can still use tools that permit anonymous access.
+
+## Require a hybrid signature
+
+On Shield and Sovereign, an administrator can register an ML-DSA-65 key alongside the issuer's Ed25519 key.
+Encode the 1,952 raw public key bytes as unpadded base64url in `ml_dsa_public_key`.
+Keep the 32-byte Ed25519 key in `public_key`. Rotate both keys together with a new
+key ID. You can't remove the second key during rotation.
+
+For a hybrid issuer, sign the ASCII bytes of the complete compact JWT, including
+its EdDSA signature, with pure ML-DSA-65 using the UTF-8 context `kegryn-session/v1`.
+Send the 3,309-byte signature as unpadded base64url in `ml_dsa_signature` next to
+`assertion`. Keep the JWT algorithm unchanged. Both signatures must verify.
+Omit the detached signature for Ed25519-only issuers.
+
+## Bind the identity to the call
+
+1. Call `GET /v1/calls/{call_id}/identity` from your backend with `session-identity:read`. Use the returned organization, call, agent, session, generation, and revision. Only active sessions are eligible.
+2. Sign a compact JWT using Ed25519. Include exactly the three protected header fields `alg` set to `EdDSA`, `typ` set to `kegryn-session+jwt`, and `kid` set to the registered key ID.
+3. Send the JWT in `{"assertion":"<signed-jwt>"}` to `PUT /v1/authorization-sessions/{session_id}/identity` with `session-identity:write`. Use your Kegryn organization token in the Authorization header. Keep the assertion out of tool arguments, transcripts, and logs.
+
+Use the following JWT claims.
+
+| Claim | Value |
+| --- | --- |
+| `iss`, `aud` | Your registered issuer and the exact audience `kegryn:session-identity`. |
+| `sub` | An opaque customer ID. Avoid phone numbers, names, and email addresses. |
+| `organization_id`, `agent_id`, `call_id`, `session_id` | The UUIDs from the live identity response. |
+| `generation`, `expected_revision` | The live generation and the current `revision` as integers. Start with the returned revision, including zero. |
+| `authentication_method` | Your method identifier, such as `passkey`. Both this value and `sub` accept 1–128 ASCII letters, digits, underscores, or hyphens. |
+| `auth_time`, `iat`, `exp` | Authentication, issuance, and expiration times in whole Unix seconds. Issue within 60 seconds of submission. Set expiry at most 300 seconds after issuance and at most 900 seconds after authentication. |
+| `consent` | Set to `true` only when the caller gave consent for this session. Verification alone does not establish consent. |
+
+Each accepted assertion increments the revision and invalidates unused grants for the previous revision. HTTP 409 means the session, revision, or signing key may have changed. Read the live state again and confirm the caller still controls the session before signing a new assertion.
+
+## Handle verification limits
+
+Kegryn accepts up to 120 identity submissions per live session generation in a rolling 60-second window. Invalid assertions, stale revisions and failed provider checks count toward this limit. Failed sign-ins that never reach Kegryn do not count. On HTTP 429, stop retrying and wait for the window to clear. Read the current revision before submitting fresh evidence.
+
+Reaching the limit does not change the current identity or cancel outstanding grants. To revoke access immediately, [clear the identity](/identity/consent#withdraw-consent-or-clear-identity) through the attestation endpoint. This action remains available while identity submissions are limited.
+
+## Require an OpenID Connect login
+
+An organization admin can require an OpenID Connect (OIDC) ID token alongside the signed assertion. Register the provider's exact HTTPS issuer and the client ID of your backend application as the issuer setting `oidc`. Include the setting when rotating your signing key. Replacing the issuer configuration without `oidc` returns the organization to assertion-only verification.
+
+Your backend runs the authorization code flow with PKCE, checks the callback state, and associates the login with the caller. Keep client secrets, authorization codes and refresh tokens in your backend. Kegryn accepts RS256 or ES256 ID tokens with one audience. The provider must serve discovery and its JWKS on the same public HTTPS origin on port 443 without redirects.
+
+1. Read the live session binding before starting login. Generate 32 random bytes for each login and encode them as unpadded base64url in `nonce_salt`.
+2. Set the OIDC authorization request's `nonce` to the unpadded base64url SHA-256 digest of the UTF-8 string `key_id:session_id:generation:nonce_salt`. Use the current Kegryn signing key ID, lowercase hyphenated UUIDs and a decimal generation. Request `auth_time` using `max_age`.
+3. Validate the ID token in your backend. Set the Kegryn assertion's `sub` to the unpadded base64url SHA-256 digest of the provider issuer, one zero byte, and the provider subject, in that order. Encode both strings as UTF-8. Keep the assertion's `iss` set to your registered signing issuer.
+4. Include the original `nonce_salt`, set `authentication_method` to `oidc`, and copy the ID token's `auth_time`. Issue the assertion after the ID token and set its expiry no later than either token's allowed lifetime. Keep consent and delegations in the signed assertion.
+5. Submit both tokens from your backend to the same identity endpoint.
+
+```json
+{
+  "assertion": "<customer-signed-session-jwt>",
+  "id_token": "<provider-id-token>"
+}
+```
+
+Kegryn verifies the login on every update. A new key, session or generation requires a new login. For step-up or a handoff, obtain fresh authentication. A provider login alone grants no tool permissions. To revoke access when the provider is unavailable, [clear the identity](/identity/consent#withdraw-consent-or-clear-identity).
+
+## Handle a step-up challenge
+
+When evidence is missing, too old, or uses the wrong method, the tool returns `authentication_required` without executing. Your backend can then complete the following steps.
+
+1. Read `GET /v1/calls/{call_id}/identity`. Match an entry in `challenges` by tool and operation. Each challenge expires after 120 seconds.
+2. Authenticate the caller again in your trusted application. Keep passwords, one-time codes, and assertions out of the voice conversation.
+3. Sign a new assertion including the matching `challenge_id`, fresh `auth_time`, current `expected_revision`, consent, and the approved delegation. Submit it to `PUT /v1/authorization-sessions/{session_id}/identity`.
+4. After a successful response, ask the agent to retry the operation. Kegryn reevaluates eligibility before granting execution. Completing the challenge never executes the original request.
+
+A revision change retires outstanding challenges and unused grants. On HTTP 409, fetch the latest session state and verify the caller before signing again.
+
+To test a policy without issuing a grant, use `POST /v1/authorization-policies/simulate` with hypothetical `delegated_scope`, `authentication_method`, and `authentication_age_seconds` alongside the other call facts. Simulation and live permission previews can report `challenge` but never create a challenge.

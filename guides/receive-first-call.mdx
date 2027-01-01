@@ -7,11 +7,11 @@ All API paths below are relative to your configured API origin. Authenticate man
 
 ## Prerequisites
 
-Complete [Connect a SIP carrier](/guides/connect-sip-carrier) and [Configure a voice agent](/guides/configure-agent). Configure an active inbound or bidirectional trunk with inbound enabled, PCMU and valid carrier authentication. Obtain the assigned inbound SIP destination through your service configuration; no universal destination is assumed here.
+Complete [Connect a SIP carrier](/guides/connect-sip-carrier) and [Configure a voice agent](/guides/configure-agent). Configure an active inbound or bidirectional trunk with inbound enabled, PCMU and valid carrier authentication. Configure [inbound authentication](/telephony/authentication) before enabling inbound traffic.
 
 <Steps>
   <Step title="Register your number">
-    Send POST /v1/numbers with the number you control, its country code and receiving trunk ID.
+    For a connected provider, [discover numbers](/telephony/phone-numbers#discover-numbers) and select one marked `available` or `manual`. For custom SIP, use a number you control. Send `POST /v1/numbers` with the receiving trunk ID. Importing an available number changes its route at the carrier.
 
     ```json
     {
@@ -22,10 +22,10 @@ Complete [Connect a SIP carrier](/guides/connect-sip-carrier) and [Configure a v
     }
     ```
 
-    Replace the reserved example number and trunk ID.
+    Replace the example values. Save `data.id` as the Kegryn number ID.
   </Step>
   <Step title="Bind the agent">
-    Send PUT /v1/numbers/{number_id}/agent.
+    Send `PUT /v1/numbers/{number_id}/agent`.
 
     ```json
     {
@@ -34,10 +34,10 @@ Complete [Connect a SIP carrier](/guides/connect-sip-carrier) and [Configure a v
     ```
   </Step>
   <Step title="Configure carrier routing">
-    Route the registered number to the assigned Kegryn SIP destination using your carrier's configuration. Confirm the number is active and the agent is ready.
+    For Vonage or custom SIP, configure the route at your carrier. For managed associations, confirm the selected number points at your provisioned trunk. Confirm the number is active and the agent is ready.
   </Step>
   <Step title="Test the call">
-    Call your own test number with permission. Inspect GET /v1/calls and verify that the agent can hear and respond to ordinary speech.
+    Call your own test number with permission. Inspect `GET /v1/calls` and verify that the agent can hear and respond to ordinary speech.
   </Step>
 </Steps>
 

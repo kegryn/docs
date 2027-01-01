@@ -1,0 +1,43 @@
+---
+title: "Check carrier health and routing"
+sidebarTitle: "Reconciliation"
+description: "Inspect account and routing changes, then restore a missing number association when it is safe."
+---
+
+Kegryn periodically checks connected accounts, provisioned trunks and managed number routes. These checks leave your routing unchanged. If you moved a number intentionally, keep the new destination.
+
+## Investigate a change
+
+Use an organization token with `audit:read`. Set `TARGET_ID` to the Kegryn carrier ID for account checks, the trunk ID for trunk checks or the number ID for routing checks.
+
+```bash
+curl --get "$KEGRYN_API_ORIGIN/v1/audit-events" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN" \
+  --data-urlencode "target_id=$TARGET_ID" \
+  --data-urlencode "actor_type=system" \
+  --data-urlencode "order=desc"
+```
+
+Read the newest matching action. For example, `telephony.credential.reconciliation.access_denied` means the carrier refused account access. Repeated identical results may produce only one event. Missing history leaves the current state unknown.
+
+| Action prefix | What to check |
+| --- | --- |
+| `telephony.credential.reconciliation.` | For `access_denied` or `inactive`, check the API key permissions and account status. For `account_mismatch`, verify which account you connected. |
+| `telephony.trunk.reconciliation.` | For `drift` or `missing`, compare the provider trunk with the destination, transport and status in Kegryn. |
+| `telephony.phone_number.reconciliation.` | For `assigned_elsewhere`, confirm who changed the route. For `detached`, decide whether to restore it. |
+
+An `unavailable` result means the check could not finish. Check carrier availability before changing credentials or routing.
+
+## Restore an association
+
+Only proceed if you control the number and want calls routed back to its original managed trunk. Use the Kegryn number UUID and a token with `numbers:write`.
+
+```bash
+curl --include --request POST \
+  "$KEGRYN_API_ORIGIN/v1/numbers/$NUMBER_ID/reconcile" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN"
+```
+
+- `204` means the association is in place. [Test an inbound call](/guides/receive-first-call).
+- `409` means Kegryn cannot apply this change. Check for a different destination or manual routing. Manage Vonage and custom SIP routes at your carrier.
+- `503` means the operation could not complete reliably. Inspect the provider route before retrying.

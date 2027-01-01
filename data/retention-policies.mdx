@@ -5,7 +5,7 @@ description: "Set the audit event window within your plan limit and enable recor
 
 ## Audit events
 
-Audit history starts on Core. Shield customers can request a paid 90-day or 180-day window. This extension applies only to audit events.
+Developer includes three days of audit history. Core includes 14 days and Shield includes 30 days. Shield customers can request a paid 90-day or 180-day window. This extension applies only to audit events.
 
 Your [plan](/resources/usage-and-limits#plan-entitlements) sets the maximum audit window. To shorten it, send `PUT /v1/retention-policies/audit_events` with a whole number of days within your plan limit. This example sets a three-day window on Core.
 

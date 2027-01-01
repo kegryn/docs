@@ -1,0 +1,55 @@
+---
+title: "Custom SIP"
+description: "Create a carrier and SIP trunk in Kegryn, configure trunk authentication with your carrier's settings, and validate the connection before taking calls."
+---
+
+All API paths below are relative to your configured API origin. Authenticate management requests as described in [Authentication](/authentication). Examples require your own resource IDs and integration settings.
+
+## Prerequisites
+
+Obtain your carrier's SIP destination, transport, authentication settings and authorized source networks. Use [developer API authentication](/authentication) for the following management requests.
+
+## Steps
+
+<Steps>
+  <Step title="Create a carrier">
+    Send `POST /v1/carriers` with a name for your carrier account.
+
+    ```json
+    {
+      "name": "My carrier"
+    }
+    ```
+
+    Save the returned carrier ID.
+  </Step>
+  <Step title="Create a trunk">
+    Send `POST /v1/trunks` with the carrier ID and a trunk configuration. This example configures an inbound trunk. Replace the host, port and transport with your carrier’s settings.
+
+    ```json
+    {
+      "carrier_id": "YOUR_CARRIER_UUID",
+      "name": "Production",
+      "host": "sip.example.com",
+      "port": 5060,
+      "transport": "udp",
+      "direction": "inbound",
+      "codecs": ["PCMU"]
+    }
+    ```
+
+    Save the returned trunk ID.
+  </Step>
+  <Step title="Configure authentication">
+    Use PUT /v1/trunks/{trunk_id}/outbound-auth if your carrier requires digest credentials. Supply the carrier's method, username, realm and secret. For inbound service, configure inbound authentication separately and enable inbound traffic on an inbound or bidirectional trunk.
+  </Step>
+  <Step title="Validate">
+    Send POST /v1/trunks/{trunk_id}/validate and inspect trunk health. Resolve configuration errors before placing a test call.
+  </Step>
+</Steps>
+
+See [Trunk authentication](/telephony/authentication) and [Trunk routing](/telephony/endpoints). Validation does not guarantee carrier acceptance of a call.
+
+## Next steps
+
+[Register your number and bind an agent](/guides/receive-first-call). You control the route at your carrier. To disconnect, change that route first, then remove the number, trunk and carrier in Kegryn. Custom trunks do not use carrier API credentials or automatic number discovery.

@@ -1,0 +1,46 @@
+---
+title: "Authorize a call transfer"
+description: "Check the destination before routing a live call and verify the caller again after handoff."
+---
+
+Use this flow when your own phone system handles routing. A transfer requires an active call, active media, and a delegated allow for the reserved `call_transfer:write` operation. Configure the following fields on the agent's policy.
+
+```json
+{
+  "conditions": {
+    "authority": "delegated",
+    "max_auth_age_seconds": 300,
+    "direction": "any",
+    "call_state": "active",
+    "caller_verified": true,
+    "consent_required": true,
+    "require_normal_number": true
+  },
+  "permissions": [
+    {
+      "tool": "call_transfer",
+      "operation": "write",
+      "effect": "allow",
+      "transfer_targets": ["support_gh", "billing_gh"]
+    }
+  ],
+  "limits": { "max_verifications_per_minute": 5 }
+}
+```
+
+Use up to 32 distinct routing aliases. Start each with a lowercase letter and use up to 64 lowercase letters, digits, hyphens, or underscores. Keep the mapping from aliases to real destinations in your phone system. Wildcards, phone numbers, and SIP URIs are invalid. Transfer permissions do not accept tool token TTL or per-tool invocation limits.
+
+1. Obtain the caller's consent and sign an assertion with `delegations: ["call_transfer:write"]`, `transfer_target: "support_gh"`, and `consent: true`. Include any required anomaly flags. Submit the assertion and save its new revision.
+2. From your trusted backend, call `POST /v1/authorization-sessions/{session_id}/transfer` with the `session-transfers:write` scope. Send the current generation, updated revision, and the same target.
+
+   ```json
+   {
+     "generation": 1,
+     "expected_revision": 4,
+     "target": "support_gh"
+   }
+   ```
+
+3. Check the response's `outcome`. Route only on `allow` and only to the returned target. A successful HTTP response can also contain `deny` or `challenge`. For a challenge, [complete step-up](/identity/caller-verification#handle-a-step-up-challenge) before requesting a new decision. On HTTP 409, refresh the session state and confirm the caller's intent.
+
+Kegryn clears verification, consent, signed context, and delegated authority atomically with approval. Unused grants and outstanding challenges become invalid. If routing fails, the old identity remains cleared. Authenticate again after the handoff before accessing protected tools. Kegryn does not place the transfer or intercept routing performed outside this flow.

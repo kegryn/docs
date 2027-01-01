@@ -12,7 +12,7 @@ description: "Compare Developer, Core, Shield and Sovereign plan entitlements, a
 | Included concurrency | 3 | 15 | 50 | Contracted |
 | Additional concurrency | None | Up to 10 | Up to 50 | Contracted |
 | Maximum concurrency | 3 | 25 | 100 | Contracted |
-| [Maximum audit window](/data/retention-policies#audit-events) | 3 days | 7 days | 30 days | Contracted |
+| [Maximum audit window](/data/retention-policies#audit-events) | 3 days | 14 days | 30 days | Contracted |
 | Extended audit window | None | None | 90 or 180 days by agreement | Contracted |
 | Customer storage for recordings and Knowledge | Yes | Yes | Yes | Yes |
 | [Indexed Knowledge text per cycle](/tools/configuration#knowledge-fair-use-and-indexing-limits) | 10 MB | 200 MB | 1 GB | Contracted |
@@ -29,7 +29,7 @@ These are plan defaults, not guaranteed available capacity. Effective entitlemen
 
 You can use SIP and browser WebRTC on every plan. Kegryn supports 8 kHz voice activity detection and binds caller identity to the current session. Approve a tool endpoint before using it. A grant authorizes one operation and can be used only once.
 
-Kegryn requires both Ed25519 and ML-DSA-65 signatures on grants and rotates grant signing keys automatically. This protection applies to every plan. Shield and Sovereign also support [hybrid caller identity assertions](/tools/authorization#require-a-hybrid-signature).
+Kegryn requires both Ed25519 and ML-DSA-65 signatures on grants and rotates grant signing keys automatically. This protection applies to every plan. Shield and Sovereign also support [hybrid caller identity assertions](/identity/caller-verification#require-a-hybrid-signature).
 
 ## Audit evidence
 
@@ -41,16 +41,33 @@ Developer includes $10, Core $90 and Shield $300 per billing cycle. Kegryn spend
 
 ## Metering
 
-The standard usage meters are runtime_second and authorization_token. Monetary amounts in usage records are expressed in USD micros, where one dollar equals 1,000,000 micros.
+Estimate usage from billed runtime seconds and successfully issued tool grants. Kegryn rounds a final partial second up at the end of each runtime session.
 
 | Meter | Standard unit price |
 | --- | --- |
-| Runtime second | 500 micros ($0.0005, equivalent to $0.03/minute) |
-| Authorization token | 1,000 micros ($0.001) |
+| Runtime second | $0.0005 ($0.03 per minute) |
+| Authorization token | $0.001 per grant |
 
 On self-service plans, 1,000 successfully minted ephemeral authorization tokens cost $1. Built-in Knowledge search is included. Language model usage is billed by your provider. Carrier, model provider and external storage charges are separate. Contracted rates may differ. See [Pricing](https://kegryn.com/pricing) for commercial terms.
 
-Daily and monthly spending limits and maximum call duration are separate controls. Manage billing and subscriptions in the Kegryn console.
+A denial before issuance creates no token charge. A grant that expires unused still counts. Use issued grants when estimating usage, even if a tool later fails.
+
+### Estimate a billing cycle
+
+Suppose a Developer organization starts the cycle with $10 of included credit and $20 prepaid. It uses 24,000 billed seconds across SIP and WebRTC and receives 1,500 grants.
+
+| Item | Amount |
+| --- | --- |
+| 400 minutes at $0.03 | $12.00 |
+| 1,500 grants at $0.001 | $1.50 |
+| Usage after $10 of included credit | $3.50 |
+| Remaining prepaid balance | $16.50 |
+
+The $29 subscription fee is separate. If the balance differs from your estimate, compare the same billing period in the [console](https://console.kegryn.com). Include both call types, check top-ups and distinguish issued grants from successful tool results.
+
+### Diagnose a blocked call
+
+Check concurrent usage first. On Developer, two live SIP calls and one browser call occupy all three slots. Adding wallet funds cannot increase concurrency. If a slot is available, check the trunk limit, remaining credit and prepaid balance, daily and monthly spending limits, and maximum call duration.
 
 ## API rate limits
 
@@ -61,8 +78,8 @@ Daily and monthly spending limits and maximum call duration are separate control
 
 Both budgets apply on routes using standard rate-limit enforcement. Individual operations can have additional restrictions.
 
-Responses from this middleware expose X-RateLimit-Limit, X-RateLimit-Remaining and X-RateLimit-Reset (Unix seconds) for the applicable budget selected by the middleware. A rate-limit rejection returns HTTP 429 with Retry-After in seconds.
+Check `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix seconds) for the reported budget. On HTTP 429, read `Retry-After` in seconds.
 
-Respect Retry-After, reduce polling frequency and use bounded backoff. Do not treat the reported remaining budget as a reservation of future capacity.
+Respect `Retry-After`, reduce polling frequency and use bounded backoff. Do not treat the reported remaining budget as a reservation of future capacity.
 
 See [Error handling](/resources/error-handling).

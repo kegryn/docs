@@ -24,6 +24,8 @@ Direction can be inbound, outbound or bidirectional. New trunks start active wit
 
 ## Configure a carrier connection
 
+For [connected providers](/guides/connect-sip-carrier), use the trunk returned by the connection request. For [custom SIP](/telephony/carriers/custom), follow these steps.
+
 1. Obtain the SIP connection settings from your carrier.
 2. Create a carrier and use its ID when you create a trunk.
 3. Configure the trunk direction and authentication.
@@ -37,6 +39,8 @@ See [Trunk routing](/telephony/endpoints) and [Trunk authentication](/telephony/
 The trunk configuration accepts PCMU, PCMA, G722, OPUS and G729 codec identifiers. Acceptance of a codec setting does not guarantee voice runtime compatibility. The current inbound agent route requires PCMU (G.711 mu-law).
 
 ## Delete a trunk
+
+Deleting a provider-provisioned trunk also requests its removal at the carrier. Confirm that no other service depends on it first.
 
 Use `DELETE /v1/trunks/{trunk_id}` to permanently delete a trunk. Kegryn also removes the trunk's inbound source IPs and digest credentials. If any phone number is still assigned to the trunk, the API returns `409 Conflict`. Reassign or remove those phone numbers first.
 
