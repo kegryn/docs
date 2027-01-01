@@ -1,0 +1,36 @@
+---
+title: "Plivo"
+description: "Connect your Plivo account to Kegryn for inbound SIP calls."
+---
+
+Use your Plivo Auth ID and Auth Token with ZenTrunk access. This example creates an inbound trunk. Kegryn can create the origination URI for its SIP edge. To reuse one, include its `primary_uri_uuid` in `credentials`. You can also supply a `fallback_uri_uuid`.
+
+## Connect your account
+
+Replace the placeholders on your backend and send this body to [`POST /v1/carriers/connect`](/guides/connect-sip-carrier#connect-from-your-backend).
+
+```json
+{
+  "provider": "plivo",
+  "direction": "inbound",
+  "credentials": {
+    "auth_id": "YOUR_AUTH_ID",
+    "auth_token": "YOUR_AUTH_TOKEN"
+  }
+}
+```
+
+## Route your calls
+
+Only an inbound ZenTrunk can receive numbers. Kegryn uses the inbound trunk ID when associating a selected number.
+
+## Add outbound calling
+
+For `bidirectional`, Kegryn provisions separate inbound and outbound ZenTrunks. For `outbound`, omit origination URI fields. In either case, include one of these authentication options in `credentials`.
+
+- Supply `sip_realm` for Kegryn to generate SIP digest credentials. Use the exact realm from Plivo.
+- Supply an existing `ipacl_uuid` or `credential_uuid`. Verify the authorized source IPs or configure matching outbound digest authentication on the Kegryn trunk.
+
+Do not combine `sip_realm` with existing authentication UUIDs.
+
+Use the returned `data.trunk_id` to [configure authentication](/telephony/authentication) and [select a number](/telephony/phone-numbers#discover-numbers).

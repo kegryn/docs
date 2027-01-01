@@ -1,0 +1,27 @@
+---
+title: "Twilio"
+description: "Connect your Twilio account to Kegryn for inbound SIP calls."
+---
+
+Use the Account SID and Auth Token for the Twilio account that holds your voice numbers. Confirm that the account can create Elastic SIP Trunks and manage incoming phone numbers.
+
+## Connect your account
+
+Replace the placeholders on your backend and send this body to [`POST /v1/carriers/connect`](/guides/connect-sip-carrier#connect-from-your-backend).
+
+```json
+{
+  "provider": "twilio",
+  "direction": "inbound",
+  "credentials": {
+    "account_sid": "YOUR_ACCOUNT_SID",
+    "auth_token": "YOUR_AUTH_TOKEN"
+  }
+}
+```
+
+## Route your calls
+
+Choose an unassigned voice number. Importing it associates it with the provisioned trunk. If it already serves another application, review the current route in Twilio before making any changes.
+
+Use the returned `data.trunk_id` to [configure authentication](/telephony/authentication) and [select a number](/telephony/phone-numbers#discover-numbers).

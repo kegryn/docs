@@ -20,3 +20,33 @@ For inbound voice processing, the number must be active, voice-enabled, associat
 Number status values include active, disabled and porting. A status value alone does not establish that carrier routing is configured.
 
 Use numbers you control and have permission to use.
+
+## Discover numbers
+
+For a connected inbound or bidirectional trunk, use `numbers:read` to inspect your carrier inventory. Set `TRUNK_ID` to the Kegryn trunk UUID returned by [carrier connection](/guides/connect-sip-carrier).
+
+```bash
+curl --get "$KEGRYN_API_ORIGIN/v1/numbers/discovery" \
+  --header "Authorization: Bearer $KEGRYN_API_TOKEN" \
+  --data-urlencode "trunk_id=$TRUNK_ID"
+```
+
+Inspect `data.numbers`. If the response includes a nonempty `data.next_cursor`, pass it as `cursor` with the same trunk ID to fetch the next page. Discovery leaves routing unchanged.
+
+| Routing state | What to do |
+| --- | --- |
+| `available` | Import only if you want Kegryn to associate this number with the trunk. |
+| `manual` | Register the number and configure its route yourself. |
+| `associated` | Check the existing association before attempting any changes. |
+| `assigned_elsewhere` | Review the current destination with the account owner. |
+| `unavailable` | Check activation and voice capability with your carrier. |
+
+## Import one number
+
+Use [the registration example](/guides/receive-first-call) with `numbers:write`. Copy the selected number and country code exactly. Kegryn checks the carrier account again before importing. If the number changed destinations, inspect the new route before retrying.
+
+For custom SIP, skip discovery and register the number directly. For all paths, bind the agent separately.
+
+## Remove a number
+
+`DELETE /v1/numbers/{number_id}` can interrupt inbound service. For a managed association, Kegryn checks the current destination and detaches the number only if it still points at the expected trunk. You handle manual routes yourself. Removing the number from Kegryn does not cancel your carrier rental.

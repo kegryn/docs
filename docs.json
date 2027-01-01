@@ -59,10 +59,21 @@
             "group": "Telephony",
             "pages": [
               "telephony/overview",
+              {
+                "group": "Carriers",
+                "pages": [
+                  "telephony/carriers/twilio",
+                  "telephony/carriers/telnyx",
+                  "telephony/carriers/plivo",
+                  "telephony/carriers/vonage",
+                  "telephony/carriers/custom"
+                ]
+              },
               "telephony/trunks",
               "telephony/endpoints",
               "telephony/authentication",
               "telephony/phone-numbers",
+              "telephony/reconciliation",
               "telephony/inbound-calls",
               "telephony/outbound-calls",
               "telephony/webrtc"
@@ -205,7 +216,7 @@
       "dark": "#09090B"
     }
   },
-  "description": "Developer documentation for Kegryn. Carrier-grade runtime & zero-trust identity for deploying autonomous voice agents.",
+  "description": "Developer documentation for Kegryn. Carrier-grade runtime for zero-trust voice AI.",
   "seo": {
     "indexing": "navigable",
     "metatags": {

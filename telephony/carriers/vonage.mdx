@@ -1,0 +1,28 @@
+---
+title: "Vonage"
+description: "Connect your Vonage account to Kegryn for inbound SIP calls."
+---
+
+Use your Vonage API key, API secret and the hostname of an existing SIP trunk under `.nexmo.com`. Supply only the hostname in `sip_host`, without a scheme, port or path.
+
+## Connect your account
+
+Replace the placeholders on your backend and send this body to [`POST /v1/carriers/connect`](/guides/connect-sip-carrier#connect-from-your-backend).
+
+```json
+{
+  "provider": "vonage",
+  "direction": "inbound",
+  "credentials": {
+    "api_key": "YOUR_API_KEY",
+    "api_secret": "YOUR_API_SECRET",
+    "sip_host": "YOUR_SIP_HOST"
+  }
+}
+```
+
+## Route your calls
+
+Kegryn discovers numbers and creates a local trunk record. You must configure the route to the Kegryn SIP edge in Vonage. Importing a number records it in Kegryn and leaves Vonage routing under your control. When disconnecting, change the Vonage route yourself before removing the local trunk.
+
+Use the returned `data.trunk_id` to [configure authentication](/telephony/authentication) and [select a number](/telephony/phone-numbers#discover-numbers).
